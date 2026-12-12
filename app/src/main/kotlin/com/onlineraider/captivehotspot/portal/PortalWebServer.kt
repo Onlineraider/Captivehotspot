@@ -18,7 +18,7 @@ import java.io.FileInputStream
  *  - OS connectivity probes (Android, iOS/macOS, Windows, Firefox, NetworkManager) -> 302 to the portal
  *  - requests for foreign hosts -> 302 to the portal
  *  - portal host            -> built-in page or the imported custom website (static files)
- *  - /api/*                 -> JSON API used by the built-in page and by custom pages
+ *  - the /api/ paths         -> JSON API used by the built-in page and by custom pages
  */
 class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
 
