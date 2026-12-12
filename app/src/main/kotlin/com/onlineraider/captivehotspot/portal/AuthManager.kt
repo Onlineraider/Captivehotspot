@@ -104,7 +104,7 @@ class AuthManager(private val g: AppGraph) {
         val end = g.limits.periodEndFor(st)
         val loc = if (client.lang == "de") java.util.Locale.GERMAN else java.util.Locale.ENGLISH
         val until = end?.let { Strings.trfLang(client.lang, " Zurückgesetzt am %s.", java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, loc).format(java.util.Date(it))) } ?: ""
-        return fail("limit_reached", Strings.tr(st.reason, client.lang) + "." + until, 403)
+        return fail("limit_reached", Strings.tr(st.reason.orEmpty(), client.lang) + "." + until, 403)
     }
 
     /**

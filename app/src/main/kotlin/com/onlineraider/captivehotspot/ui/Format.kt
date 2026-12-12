@@ -28,7 +28,7 @@ fun usageSummary(st: LimitManager.Status): String? {
     val parts = mutableListOf<String>()
     st.data?.let { parts += Strings.trf("Daten %s / %s", fmtBytes(it.dataUsed), fmtBytes(it.dataLimit)) }
     st.time?.let { parts += Strings.trf("Zeit %s / %s", fmtDuration(it.timeUsed), fmtDuration(it.timeLimit)) }
-    if (st.exceeded) parts += "⚠ ${Strings.tr(st.reason)}"
+    if (st.exceeded) parts += "⚠ ${Strings.tr(st.reason.orEmpty())}"
     return parts.joinToString(" · ")
 }
 

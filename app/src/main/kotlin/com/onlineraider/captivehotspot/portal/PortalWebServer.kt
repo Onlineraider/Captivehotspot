@@ -98,9 +98,9 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
         if (session.method == Method.OPTIONS) return text(noContent, "text/plain", "")
         return when (path) {
             "/api/status" -> json(200, statusJson(client, authorized))
-            "/api/login" -> postOnly(session) { p -> authJson(g.auth.login(client, p), lang) }
-            "/api/register" -> postOnly(session) { p -> authJson(g.auth.register(client, p), lang) }
-            "/api/apply" -> postOnly(session) { p -> authJson(g.auth.apply(client, p), lang) }
+            "/api/login" -> postOnly(session) { p -> authJson(g.auth.login(client, p), client.lang) }
+            "/api/register" -> postOnly(session) { p -> authJson(g.auth.register(client, p), client.lang) }
+            "/api/apply" -> postOnly(session) { p -> authJson(g.auth.apply(client, p), client.lang) }
             "/api/usage" -> json(200, JSONObject().put("ok", true).put("usage", usageJson(client)))
             "/api/theme.css" -> text(ok, "text/css; charset=utf-8", themeCss(client))
             "/api/logout" -> postOnly(session) { _ ->
