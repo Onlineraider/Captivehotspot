@@ -1,0 +1,220 @@
+package com.onlineraider.captivehotspot
+
+import java.util.Locale
+
+/**
+ * Minimal i18n: the source texts are German; for any other system language (English is the
+ * fallback) [tr] looks the text up in [EN]. Strings with dynamic parts use `%s`/`%d` templates
+ * via [trf]. The portal's JSON API picks the language of the *client* (Accept-Language), the app UI
+ * the language of the device. Unknown texts are returned unchanged.
+ */
+object Strings {
+    fun deviceLang(): String = Locale.getDefault().language
+
+    fun tr(de: String, lang: String = deviceLang()): String = if (lang == "de") de else (EN[de] ?: de)
+
+    fun trf(de: String, vararg args: Any?): String = String.format(Locale.getDefault(), tr(de), *args)
+
+    fun trfLang(lang: String, de: String, vararg args: Any?): String =
+        String.format(if (lang == "de") Locale.GERMAN else Locale.ENGLISH, tr(de, lang), *args)
+
+    /** First language tag of an Accept-Language header; "de" or "en". */
+    fun clientLang(acceptLanguage: String?): String {
+        val first = acceptLanguage?.split(',', ';')?.firstOrNull()?.trim()?.lowercase().orEmpty()
+        return if (first.startsWith("de")) "de" else "en"
+    }
+
+    private val EN: Map<String, String> = mapOf(
+        // colors / enums
+        "Lila" to "Purple", "Blau" to "Blue", "Grün" to "Green", "Koralle" to "Coral",
+        "Täglich" to "Daily", "Wöchentlich" to "Weekly", "Monatlich" to "Monthly",
+        "Eigener Zeitraum" to "Custom period", "Gesamt" to "Total",
+        "Gerät (MAC)" to "Device (MAC)", "Benutzername" to "Username", "Beides" to "Both",
+        "Willkommen im WLAN" to "Welcome to the Wi-Fi",
+        "Verbunden" to "Connected", "Du bist verbunden" to "You are connected",
+        "Du hast bereits Internetzugriff. Lade die Seite neu, die du aufrufen wolltest." to "You already have internet access. Reload the page you wanted to open.",
+        "Unbekanntes Gerät" to "Unknown device",
+        "Android-Gerät" to "Android device", "Android-Tablet" to "Android tablet",
+        "Windows-PC" to "Windows PC", "Linux-PC" to "Linux PC",
+        // service / controller
+        "Portal startet …" to "Portal is starting …",
+        "Root-Zugriff nicht erteilt. Bitte in Magisk/KernelSU erlauben." to "Root access not granted. Please allow it in Magisk/KernelSU.",
+        "Wartet auf den Hotspot …" to "Waiting for the hotspot …",
+        "Fehler: Regeln nicht aktiv" to "Error: rules not active",
+        "Captive Portal läuft" to "Captive Portal is running",
+        "Stoppen" to "Stop",
+        "Root-Zugriff nicht erteilt." to "Root access not granted.",
+        "Aufräumen meldete einen Fehler." to "Cleanup reported an error.",
+        "HTTP-Server konnte nicht starten (Port %d belegt?): %s" to "HTTP server could not start (port %d in use?): %s",
+        "DNS-Server konnte nicht starten (Port %d belegt?)." to "DNS server could not start (port %d in use?).",
+        "Fehler: %s" to "Error: %s",
+        "%d Geräte verbunden · %d warten auf Login" to "%d devices connected · %d waiting for login",
+        "Ungültiger Interface-Name: %s" to "Invalid interface name: %s",
+        "iptables-Regeln konnten nicht gesetzt werden: %s" to "Could not set iptables rules: %s",
+        // navigation / titles
+        "Verbundene Geräte" to "Connected devices", "Portal-Design" to "Portal design", "Einstellungen" to "Settings",
+        "Zugang & Konten" to "Access & accounts", "Limits" to "Limits", "Vorschau" to "Preview",
+        "Start" to "Home", "Geräte" to "Devices", "Design" to "Design", "Mehr" to "More",
+        "Zurück" to "Back", "Speichern" to "Save",
+        // view-model messages
+        "Root-Zugriff ist erteilt." to "Root access granted.",
+        "Root-Zugriff wurde nicht erteilt." to "Root access was not granted.",
+        "Alle Regeln entfernt, Dienst beendet." to "All rules removed, service stopped.",
+        "Gespeichert – gilt ab dem Start des Portals." to "Saved – applies once the portal starts.",
+        "Bitte zuerst eine HTML-Datei oder ein ZIP auswählen." to "Please pick an HTML file or a ZIP first.",
+        "Portal-Design gespeichert." to "Portal design saved.",
+        "„%s“ importiert (%d Datei(en))." to "“%s” imported (%d file(s)).",
+        "Eigene Seite entfernt." to "Custom site removed.",
+        "Benutzername: 3–64 Zeichen." to "Username: 3–64 characters.",
+        "Passwort: 6–128 Zeichen." to "Password: 6–128 characters.",
+        "Benutzername ist schon vergeben." to "Username is already taken.",
+        "Konto „%s“ angelegt." to "Account “%s” created.",
+        "Antrag abgelehnt." to "Application declined.",
+        "Zugangscode gespeichert." to "Access code saved.",
+        "Limits gespeichert." to "Limits saved.",
+        "Gesperrt" to "Blocked", "Benutzer gesperrt" to "User blocked", "Limit erreicht" to "Limit reached",
+        "Authentifiziert" to "Authenticated", "Wartet auf Login" to "Waiting for login",
+        "Nutzung zurückgesetzt." to "Usage reset.", "Alle Zähler zurückgesetzt." to "All counters reset.",
+        "Eintrag gelöscht." to "Entry deleted.",
+        // format
+        "Daten %s / %s" to "Data %s / %s", "Zeit %s / %s" to "Time %s / %s",
+        "Datenlimit erreicht" to "Data limit reached", "Zeitlimit erreicht" to "Time limit reached",
+        // inputs / limits
+        "Datenlimit (MB)" to "Data limit (MB)", "Leer = Standard, 0 = unbegrenzt" to "Empty = default, 0 = unlimited",
+        "Zeitlimit (Minuten)" to "Time limit (minutes)",
+        "Standard-Limits für alle Clients. Einzelne Geräte und Konten können eigene Werte bekommen (Geräte-/Konto-Details)." to "Default limits for all clients. Individual devices and accounts can get their own values (device/account details).",
+        "0 = unbegrenzt · Upload + Download" to "0 = unlimited · upload + download",
+        "0 = unbegrenzt · Zeit, in der ein Client angemeldet und verbunden ist" to "0 = unlimited · time a client is logged in and connected",
+        "Zeitraum" to "Period", "Länge des Zeitraums (Stunden)" to "Length of the period (hours)",
+        "Beginnt mit der ersten Nutzung des Clients" to "Starts with the client's first use",
+        "Zähler werden täglich um 00:00 Uhr zurückgesetzt." to "Counters reset daily at 00:00.",
+        "Zähler werden jeden Montag um 00:00 Uhr zurückgesetzt." to "Counters reset every Monday at 00:00.",
+        "Zähler werden am 1. jedes Monats zurückgesetzt." to "Counters reset on the 1st of every month.",
+        "Zähler laufen im eigenen Zeitraum ab der ersten Nutzung." to "Counters run in their own period from first use.",
+        "Zähler werden nie automatisch zurückgesetzt (nur manuell)." to "Counters are never reset automatically (manual only).",
+        "Gezählt pro" to "Counted per",
+        "Jedes Gerät hat sein eigenes Kontingent (MAC-Adresse)." to "Each device has its own quota (MAC address).",
+        "Ein Kontingent pro Benutzername, auch über mehrere Geräte. Ohne Benutzername (Code/Offen) zählt das Gerät." to "One quota per username, across several devices. Without a username (code/open) the device is counted.",
+        "Gerät und Benutzername werden getrennt gezählt – ist eines davon aufgebraucht, gibt es keinen Zugriff." to "Device and username are counted separately – if either is used up, access is blocked.",
+        "Gesperrte Geräte (MAC) und gesperrte Benutzernamen haben unabhängig von Limits nie Zugriff. " to "Blocked devices (MAC) and blocked usernames never get access, regardless of limits. ",
+        "Datenlimits nutzen iptables-Zähler; deshalb wird das Tethering-Offload beim Start automatisch deaktiviert." to "Data limits use iptables counters, so tethering offload is switched off automatically at start.",
+        "Alle Zähler zurücksetzen" to "Reset all counters",
+        // access screen
+        "Zugangscode" to "Access code", "Zugangscode erforderlich" to "Access code required",
+        "Clients müssen vor dem Login einen gemeinsamen Code eingeben" to "Clients must enter a shared code before logging in",
+        "Mindestens 4 Zeichen erforderlich" to "At least 4 characters required",
+        "Wird Clients vor dem Login abgefragt" to "Asked from clients before login",
+        "Code speichern" to "Save code", "Konten & Registrierung" to "Accounts & registration",
+        "Benutzerkonten aktivieren" to "Enable user accounts",
+        "Clients können sich mit Benutzername und Passwort anmelden" to "Clients can sign in with username and password",
+        "Registrierung über Portal erlauben" to "Allow registration via portal",
+        "Clients (bzw. deine Seite) dürfen über /api/register Daten und Zugangsdaten speichern" to "Clients (or your page) may store data and credentials via /api/register",
+        "Registrierungen automatisch freigeben" to "Approve registrations automatically",
+        "Aus: Du gibst jede Registrierung hier manuell frei" to "Off: you approve every registration here manually",
+        "Anträge erlauben" to "Allow applications",
+        "Antragsformular (/api/apply): Du musst jeden Antrag annehmen – auch wenn Registrierung aus ist" to "Application form (/api/apply): you must accept every application – even if registration is off",
+        "Konto anlegen" to "Create account", "Captive-Portal Zugangsdaten" to "Captive portal credentials",
+        "CSV exportieren" to "Export CSV", "Exportieren (CSV)" to "Export (CSV)",
+        "Noch keine Einträge" to "No entries yet",
+        "Lege Konten an, erlaube Registrierung oder Anträge über das Portal." to "Create accounts, or allow registration or applications via the portal.",
+        "Eintrag" to "Entry", "Registrierung" to "Registration", "Antrag" to "Application", "App" to "App",
+        " · gesperrt" to " · blocked", " · abgelehnt" to " · declined", " · wartet auf Entscheidung" to " · waiting for decision",
+        "Passwort" to "Password", "Anlegen" to "Create", "Abbrechen" to "Cancel",
+        "Quelle: %s" to "Source: %s", "Erstellt: %s" to "Created: %s", "Gerät: %s" to "Device: %s",
+        "Annehmen" to "Accept", "Ablehnen" to "Decline",
+        "Gesperrt (Blacklist)" to "Blocked (blacklist)",
+        "Kein Zugriff – auch nicht über andere Geräte" to "No access – not even via other devices",
+        "Limits für diesen Benutzer" to "Limits for this user", "Nutzung zurücksetzen" to "Reset usage",
+        "Wirklich löschen?" to "Really delete?", "Löschen" to "Delete", "Schließen" to "Close",
+        // devices
+        "Das Portal läuft nicht. Änderungen werden gespeichert und gelten ab dem Start." to "The portal is not running. Changes are saved and apply once it starts.",
+        "Keine Geräte" to "No devices",
+        "Verbundene Clients werden hier mit MAC- und IP-Adresse aufgelistet, sobald das Portal läuft." to "Connected clients are listed here with MAC and IP address once the portal is running.",
+        "Name" to "Name", "Dauerhaft sperren (Blacklist)" to "Block permanently (blacklist)",
+        "Limits für dieses Gerät" to "Limits for this device", "Vergessen" to "Forget",
+        "MAC: %s\nIP: %s" to "MAC: %s\nIP: %s",
+        "Zuerst gesehen: %s\nZuletzt gesehen: %s" to "First seen: %s\nLast seen: %s",
+        "\nLogin: %s" to "\nLogin: %s", "offline" to "offline",
+        // design
+        "Default" to "Default", "Custom Website" to "Custom Website", "Captive-Portal-Website" to "Captive portal website",
+        "Auswählen" to "Select", "Mehr Optionen" to "More options",
+        "HTML-Datei auswählen" to "Select HTML file", "ZIP-Archiv auswählen" to "Select ZIP archive",
+        "Beispielvorlage teilen" to "Share sample template",
+        "Captive-Portal-Vorlage (index.html)" to "Captive portal template (index.html)", "Vorlage teilen" to "Share template",
+        "Entfernen" to "Remove",
+        "%d KB · importiert %s" to "%d KB · imported %s",
+        "Noch keine Seite ausgewählt. Wähle eine index.html oder ein ZIP mit index.html." to "No page selected yet. Pick an index.html or a ZIP containing index.html.",
+        "Deine Seite meldet Clients über /api/login, /api/register und /api/status an (siehe docs/AUTHENTICATION.md)." to "Your page signs clients in via /api/login, /api/register and /api/status (see docs/AUTHENTICATION.md).",
+        "Titel, Text & Theme für die Website" to "Title, text & theme for the website",
+        "An: Deine Seite erhält Titel, Begrüßung und Farbe (/api/status, /api/theme.css, {{title}}). Aus: sie bekommt Standard-Titel und -Design." to "On: your page receives title, greeting and color (/api/status, /api/theme.css, {{title}}). Off: it gets the standard title and design.",
+        "Portal-Titel" to "Portal title", "z. B. „Willkommen im Café-WLAN“" to "e.g. “Welcome to the Café Wi-Fi”",
+        "Begrüßungstext" to "Greeting text", "Wird auf der Portal-Seite angezeigt" to "Shown on the portal page",
+        // preview
+        "Teste generate_204 …" to "Testing generate_204 …",
+        "GET /generate_204 → %d Weiterleitung → %s\nGenau das sieht ein noch nicht angemeldeter Client." to "GET /generate_204 → %d redirect → %s\nThis is exactly what a client that is not logged in sees.",
+        "GET /generate_204 → %d" to "GET /generate_204 → %d",
+        "Test fehlgeschlagen: %s" to "Test failed: %s",
+        // settings
+        "Kein Limit" to "No limit", "15 Minuten" to "15 minutes", "30 Minuten" to "30 minutes", "1 Stunde" to "1 hour",
+        "2 Stunden" to "2 hours", "4 Stunden" to "4 hours", "12 Stunden" to "12 hours", "24 Stunden" to "24 hours",
+        "%d Min." to "%d min.", "%s (manuell)" to "%s (manual)", "%s (automatisch erkannt)" to "%s (auto-detected)",
+        "Nicht erkannt – Hotspot einschalten" to "Not detected – switch on the hotspot",
+        "Root-Zugriff" to "Root access", "Erteilt (%s)" to "Granted (%s)", "Wird geprüft …" to "Checking …",
+        "Nicht erteilt – tippen zum erneut Anfragen" to "Not granted – tap to request again",
+        "Tippen, um Root-Zugriff zu prüfen" to "Tap to check root access",
+        "Hotspot-Interface" to "Hotspot interface", "HTTPS blockieren" to "Block HTTPS",
+        "Verbindungen auf Port 443 werden vor dem Login abgelehnt" to "Connections on port 443 are refused before login",
+        "Sitzungs-Timeout" to "Session timeout",
+        "Zugangscode, Konten, Anträge" to "Access code, accounts, applications", " · %d offen" to " · %d open",
+        "Kein Daten- oder Zeitlimit" to "No data or time limit", "%d MB" to "%d MB",
+        "Tethering-Offload aus" to "Tethering offload off",
+        "Verhindert, dass bestehende Verbindungen die Regeln umgehen (Dienst-Start)" to "Prevents existing connections from bypassing the rules (at service start)",
+        "iptables-Regeln zurücksetzen" to "Reset iptables rules", "Regeln zurücksetzen?" to "Reset rules?",
+        "Alle Firewall-Regeln dieser App werden entfernt und das Portal wird beendet. Clients haben danach freien Internetzugriff." to "All firewall rules of this app are removed and the portal is stopped. Clients then have unrestricted internet access.",
+        "Zurücksetzen" to "Reset", "Automatisch erkennen" to "Detect automatically", "Suche Interfaces …" to "Searching interfaces …",
+        "Keine passenden Interfaces gefunden. Ist der Hotspot an und Root erteilt?" to "No suitable interfaces found. Is the hotspot on and root granted?",
+        // start
+        "Fehler" to "Error", "Hotspot aktiv" to "Hotspot active", "1 Gerät verbunden" to "1 device connected",
+        "%d Geräte verbunden" to "%d devices connected", "1 wartet auf Login" to "1 waiting for login", "%d warten auf Login" to "%d waiting for login",
+        "Portal ist aus – Clients haben freien Zugriff. Tippe auf „Portal starten“." to "Portal is off – clients have unrestricted access. Tap “Start portal”.",
+        "Hotspot nicht aktiv" to "Hotspot not active", "Das Portal wartet auf den Hotspot …" to "The portal is waiting for the hotspot …",
+        "Schalte den Android-Hotspot ein, um das Portal zu nutzen." to "Switch on the Android hotspot to use the portal.",
+        "Portal läuft" to "Portal running", "Portal starten" to "Start portal", "Zuletzt verbunden" to "Recently connected",
+        "Noch keine Geräte" to "No devices yet",
+        "Sobald sich ein Gerät mit deinem Hotspot verbindet und das Portal läuft, erscheint es hier." to "As soon as a device connects to your hotspot and the portal is running, it appears here.",
+        "Interface %s · %s" to "Interface %s · %s",
+        // import errors
+        "Datei konnte nicht geöffnet werden." to "File could not be opened.",
+        "Im ZIP fehlt eine index.html (im Hauptordner)." to "The ZIP has no index.html (in the top folder).",
+        "Seite konnte nicht gespeichert werden." to "Page could not be saved.",
+        "Import fehlgeschlagen." to "Import failed.", "Import fehlgeschlagen: %s" to "Import failed: %s",
+        "HTML-Datei ist größer als 5 MB." to "HTML file is larger than 5 MB.",
+        "Die Datei sieht nicht wie HTML aus." to "The file does not look like HTML.",
+        "ZIP enthält ungültige Pfade." to "ZIP contains invalid paths.",
+        "ZIP enthält zu viele Dateien (max. %d)." to "ZIP contains too many files (max. %d).",
+        "ZIP ist entpackt größer als 50 MB." to "ZIP is larger than 50 MB when unpacked.",
+        // portal API messages (client language)
+        "Gerät konnte nicht erkannt werden. Bitte WLAN neu verbinden." to "Device could not be identified. Please reconnect to the Wi-Fi.",
+        "Gerät konnte nicht erkannt werden." to "Device could not be identified.",
+        "Dieses Gerät wurde gesperrt." to "This device has been blocked.",
+        "Zu viele Versuche. Bitte in %d s erneut versuchen." to "Too many attempts. Please try again in %d s.",
+        "Dieser Benutzer wurde gesperrt." to "This user has been blocked.",
+        "Dein Antrag wurde abgelehnt." to "Your application was declined.",
+        "Dein Antrag wurde noch nicht angenommen." to "Your application has not been accepted yet.",
+        "Dein Konto wurde noch nicht freigegeben." to "Your account has not been approved yet.",
+        "Der Zugangscode ist falsch." to "The access code is wrong.",
+        "Benutzername oder Passwort ist falsch." to "Username or password is wrong.",
+        "Zugangsdaten sind falsch." to "Credentials are wrong.",
+        " Zurückgesetzt am %s." to " Resets on %s.",
+        "Anträge sind nicht aktiviert." to "Applications are not enabled.",
+        "Dein Antrag wird bereits geprüft." to "Your application is already being reviewed.",
+        "Dein Antrag wurde bereits angenommen." to "Your application has already been accepted.",
+        "Der Benutzername muss 3–64 Zeichen lang sein." to "The username must be 3–64 characters long.",
+        "Für ein Passwort wird ein Benutzername benötigt." to "A password requires a username.",
+        "Das Passwort muss 6–128 Zeichen lang sein." to "The password must be 6–128 characters long.",
+        "Bitte Daten angeben." to "Please provide some data.",
+        "Dieser Benutzername ist bereits vergeben." to "This username is already taken.",
+        "Vorschau: nichts gespeichert." to "Preview: nothing saved.",
+        "Registrierung ist nicht aktiviert." to "Registration is not enabled.",
+    )
+}

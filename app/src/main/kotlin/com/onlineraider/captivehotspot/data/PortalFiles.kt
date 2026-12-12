@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.data
 
+import com.onlineraider.captivehotspot.Strings
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -35,7 +36,7 @@ class PortalFiles(private val context: Context) {
             tmp.deleteRecursively()
             tmp.mkdirs()
             val stream = context.contentResolver.openInputStream(uri)
-                ?: return ImportResult.Failure("Datei konnte nicht geöffnet werden.")
+                ?: return ImportResult.Failure(Strings.tr("Datei konnte nicht geöffnet werden."))
             var total = 0L
             var count = 0
             stream.use { raw ->
@@ -64,14 +65,14 @@ class PortalFiles(private val context: Context) {
             }
             if (!File(root, "index.html").exists()) {
                 tmp.deleteRecursively()
-                return ImportResult.Failure("Im ZIP fehlt eine index.html (im Hauptordner).")
+                return ImportResult.Failure(Strings.tr("Im ZIP fehlt eine index.html (im Hauptordner)."))
             }
             siteDir.deleteRecursively()
             base.mkdirs()
             if (root == tmp) {
-                if (!tmp.renameTo(siteDir)) return ImportResult.Failure("Seite konnte nicht gespeichert werden.")
+                if (!tmp.renameTo(siteDir)) return ImportResult.Failure(Strings.tr("Seite konnte nicht gespeichert werden."))
             } else {
-                if (!root.renameTo(siteDir)) return ImportResult.Failure("Seite konnte nicht gespeichert werden.")
+                if (!root.renameTo(siteDir)) return ImportResult.Failure(Strings.tr("Seite konnte nicht gespeichert werden."))
                 tmp.deleteRecursively()
             }
             return ImportResult.Success(name, total, count)
@@ -80,7 +81,7 @@ class PortalFiles(private val context: Context) {
             return ImportResult.Failure(e.message ?: "Import fehlgeschlagen.")
         } catch (e: Exception) {
             tmp.deleteRecursively()
-            return ImportResult.Failure("Import fehlgeschlagen: ${e.message}")
+            return ImportResult.Failure(Strings.trf("Import fehlgeschlagen: %s", e.message ?: ""))
         }
     }
 
@@ -148,7 +149,7 @@ class PortalFiles(private val context: Context) {
                     target.mkdirs()
                     continue
                 }
-                if (++count > MAX_FILES) throw ImportException("ZIP enthält zu viele Dateien (max. $MAX_FILES).")
+                if (++count > MAX_FILES) throw ImportException(Strings.trf("ZIP enthält zu viele Dateien (max. %d).", MAX_FILES))
                 target.parentFile?.mkdirs()
                 FileOutputStream(target).use { o ->
                     val buf = ByteArray(16 * 1024)

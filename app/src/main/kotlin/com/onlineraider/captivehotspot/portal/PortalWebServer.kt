@@ -47,12 +47,13 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
         val path = session.uri.substringBefore('?')
         val host = session.headers["host"]?.substringBefore(':')?.lowercase().orEmpty()
         val ua = session.headers["user-agent"]
+        val lang = com.onlineraider.captivehotspot.Strings.clientLang(session.headers["accept-language"])
 
         val client: ClientInfo = if (loopback) {
-            ClientInfo("127.0.0.1", null, true, ua)
+            ClientInfo("127.0.0.1", null, true, ua, lang)
         } else {
             val mac = runBlocking { g.macFor(remote) }
-            ClientInfo(remote, mac, false, ua)
+            ClientInfo(remote, mac, false, ua, lang)
         }
         if (!client.preview) g.auth.noteClient(client)
         var device = client.mac?.let { g.devices.get(it) }
@@ -70,7 +71,7 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
         }
         val hostIsPortal = host.isEmpty() || host == hs?.ip || (loopback && (host == "127.0.0.1" || host == "localhost"))
         if (!hostIsPortal) {
-            return if (authorized) text(ok, "text/html; charset=utf-8", PortalPages.connectedPage()) else redirectToPortal(session, loopback)
+            return if (authorized) text(ok, "text/html; charset=utf-8", PortalPages.connectedPage(lang)) else redirectToPortal(session, loopback)
         }
         if (path == "/favicon.ico") return text(noContent, "text/plain", "")
 
@@ -79,14 +80,14 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             val f = g.portalFiles.resolve(path) ?: return text(Status(404, "Not Found"), "text/plain", "Not found")
             val ext = f.name.substringAfterLast('.', "").lowercase()
             if ((ext == "html" || ext == "htm" || ext == "css") && f.length() < 2 * 1024 * 1024) {
-                return text(ok, mime(f.name), substitute(f, cfg))
+                return text(ok, mime(f.name), substitute(f, cfg, lang))
             }
             val resp = newFixedLengthResponse(ok, mime(f.name), FileInputStream(f), f.length())
             noStore(resp)
             return resp
         }
         if (path == "/" || path == "/index.html") {
-            return text(ok, "text/html; charset=utf-8", PortalPages.defaultPage(cfg))
+            return text(ok, "text/html; charset=utf-8", PortalPages.defaultPage(cfg, lang))
         }
         return redirectToPortal(session, loopback)
     }
@@ -97,9 +98,9 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
         if (session.method == Method.OPTIONS) return text(noContent, "text/plain", "")
         return when (path) {
             "/api/status" -> json(200, statusJson(client, authorized))
-            "/api/login" -> postOnly(session) { p -> authJson(g.auth.login(client, p)) }
-            "/api/register" -> postOnly(session) { p -> authJson(g.auth.register(client, p)) }
-            "/api/apply" -> postOnly(session) { p -> authJson(g.auth.apply(client, p)) }
+            "/api/login" -> postOnly(session) { p -> authJson(g.auth.login(client, p), lang) }
+            "/api/register" -> postOnly(session) { p -> authJson(g.auth.register(client, p), lang) }
+            "/api/apply" -> postOnly(session) { p -> authJson(g.auth.apply(client, p), lang) }
             "/api/usage" -> json(200, JSONObject().put("ok", true).put("usage", usageJson(client)))
             "/api/theme.css" -> text(ok, "text/css; charset=utf-8", themeCss(client))
             "/api/logout" -> postOnly(session) { _ ->
@@ -141,13 +142,13 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
         return out
     }
 
-    private fun authJson(r: AuthResult): Response {
+    private fun authJson(r: AuthResult, lang: String): Response {
         val o = JSONObject().put("ok", r.ok)
         if (r.ok) {
             o.put("authenticated", r.authenticated).put("approved", r.approved)
-            r.message?.let { o.put("message", it) }
+            r.message?.let { o.put("message", com.onlineraider.captivehotspot.Strings.tr(it, lang)) }
         } else {
-            o.put("error", r.error).put("message", r.message)
+            o.put("error", r.error).put("message", r.message?.let { com.onlineraider.captivehotspot.Strings.tr(it, lang) })
             if (r.retryAfterSec > 0) o.put("retryAfter", r.retryAfterSec)
         }
         return json(r.httpStatus, o)
@@ -165,7 +166,8 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             put("ip", client.ip)
             put("mac", client.mac ?: JSONObject.NULL)
             put("mode", cfg.mode.name.lowercase())
-            put("title", cfg.title)
+            put("title", com.onlineraider.captivehotspot.data.PortalDefaults.titleFor(cfg.title, client.lang))
+            put("lang", client.lang)
             put("greeting", cfg.greeting)
             put("accent", cfg.color.hex)
             put("methods", PortalPages.methodsJson(cfg))
@@ -203,15 +205,15 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
 
     private fun themeCss(client: ClientInfo): String {
         val cfg = currentConfig(client)
-        val title = cfg.title.ifBlank { "" }.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ")
+        val title = com.onlineraider.captivehotspot.data.PortalDefaults.titleFor(cfg.title, client.lang).replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ")
         return ":root{--portal-accent:${cfg.color.hex};--portal-title:\"$title\";}\n"
     }
 
     /** Fills {{title}}, {{greeting}} and {{accent}} in HTML/CSS of the custom site. */
-    private fun substitute(f: java.io.File, cfg: PortalConfig): String {
+    private fun substitute(f: java.io.File, cfg: PortalConfig, lang: String): String {
         val raw = f.readText(Charsets.UTF_8)
         return raw
-            .replace("{{title}}", PortalPages.esc(cfg.title.ifBlank { com.onlineraider.captivehotspot.data.PortalDefaults.TITLE }))
+            .replace("{{title}}", PortalPages.esc(com.onlineraider.captivehotspot.data.PortalDefaults.titleFor(cfg.title, lang)))
             .replace("{{greeting}}", PortalPages.esc(cfg.greeting))
             .replace("{{accent}}", cfg.color.hex)
     }

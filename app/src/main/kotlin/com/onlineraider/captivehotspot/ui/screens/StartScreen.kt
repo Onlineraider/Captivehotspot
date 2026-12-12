@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui.screens
 
+import com.onlineraider.captivehotspot.Strings
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +26,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.onlineraider.captivehotspot.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -62,9 +63,9 @@ fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Uni
         portal.error != null -> "Hotspot aktiv" to portal.error!!
         hotspot != null && portal.running -> {
             "Hotspot aktiv" to buildString {
-                append(if (present.size == 1) "1 Gerät verbunden" else "${present.size} Geräte verbunden")
+                append(if (present.size == 1) Strings.tr("1 Gerät verbunden") else Strings.trf("%d Geräte verbunden", present.size))
                 append(" · ")
-                append(if (waiting == 1) "1 wartet auf Login" else "$waiting warten auf Login")
+                append(if (waiting == 1) Strings.tr("1 wartet auf Login") else Strings.trf("%d warten auf Login", waiting))
             }
         }
         hotspot != null -> "Hotspot aktiv" to "Portal ist aus – Clients haben freien Zugriff. Tippe auf „Portal starten“."
@@ -95,7 +96,7 @@ fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Uni
                 hotspot?.let {
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        "Interface ${it.name} · ${it.ip}",
+                        Strings.trf("Interface %s · %s", it.name, it.ip),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -129,7 +130,7 @@ fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Uni
                     val status = vm.deviceStatus(d).also { usage.size }
                     ListRow(
                         headline = d.displayName,
-                        supporting = "${d.mac} · $status",
+                        supporting = "${d.mac} · ${Strings.tr(status)}",
                         icon = deviceIcon(d.type),
                         shape = stackedShape(i, recent.size),
                         onClick = onOpenDevices,

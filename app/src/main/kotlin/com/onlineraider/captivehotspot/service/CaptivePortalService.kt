@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.service
 
+import com.onlineraider.captivehotspot.Strings
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -90,7 +91,7 @@ class CaptivePortalService : Service() {
             }
             if (!g.host.startDns()) {
                 g.host.releaseWeb()
-                fail("DNS-Server konnte nicht starten (Port ${Ports.DNS} belegt?).")
+                fail(Strings.trf("DNS-Server konnte nicht starten (Port %d belegt?).", Ports.DNS))
                 return
             }
             try {
@@ -101,7 +102,7 @@ class CaptivePortalService : Service() {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        g.state.value = g.state.value.copy(error = "Fehler: ${e.message}")
+                        g.state.value = g.state.value.copy(error = Strings.trf("Fehler: %s", e.message ?: ""))
                     }
                     delay(3000)
                 }
@@ -127,7 +128,7 @@ class CaptivePortalService : Service() {
     }
 
     private suspend fun fail(message: String) {
-        g.state.value = g.state.value.copy(running = false, error = message)
+        g.state.value = g.state.value.copy(running = false, error = Strings.tr(message))
         // keep the error visible; the finally block in runPortal() cleans up
         withContext(NonCancellable) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     }
@@ -202,7 +203,7 @@ class CaptivePortalService : Service() {
         g.state.value = g.state.value.copy(
             hotspot = hs, rulesActive = g.rules.isApplied, presentMacs = present, error = null,
         )
-        updateNotification("${present.size} Geräte verbunden · $waiting warten auf Login")
+        updateNotification(Strings.trf("%d Geräte verbunden · %d warten auf Login", present.size, waiting))
         return lastVerify
     }
 
@@ -227,11 +228,11 @@ class CaptivePortalService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_portal)
-            .setContentTitle("Captive Portal läuft")
+            .setContentTitle(Strings.tr("Captive Portal läuft"))
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(0, "Stoppen", stop)
+            .addAction(0, Strings.tr("Stoppen"), stop)
             .build()
     }
 

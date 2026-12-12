@@ -5,11 +5,12 @@ import com.onlineraider.captivehotspot.data.Device
 import com.onlineraider.captivehotspot.data.DeviceType
 import com.onlineraider.captivehotspot.data.toConfig
 import kotlinx.coroutines.runBlocking
+import com.onlineraider.captivehotspot.Strings
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /** A hotspot client as seen by the portal. [preview] = request from the app itself (loopback). */
-data class ClientInfo(val ip: String, val mac: String?, val preview: Boolean, val userAgent: String?)
+data class ClientInfo(val ip: String, val mac: String?, val preview: Boolean, val userAgent: String?, val lang: String = "de")
 
 data class AuthResult(
     val ok: Boolean,
@@ -48,7 +49,7 @@ class AuthManager(private val g: AppGraph) {
             val dev = g.devices.get(client.mac)
             if (dev?.blocked == true) return fail("blocked", "Dieses Gerät wurde gesperrt.", 403)
         }
-        locked(key, now)?.let { return AuthResult(false, "rate_limited", "Zu viele Versuche. Bitte in $it s erneut versuchen.", 429, retryAfterSec = it) }
+        locked(key, now)?.let { return AuthResult(false, "rate_limited", Strings.trfLang(client.lang, "Zu viele Versuche. Bitte in %d s erneut versuchen.", it), 429, retryAfterSec = it) }
 
         val code = p["code"].orEmpty()
         val user = p["username"].orEmpty()
@@ -101,8 +102,9 @@ class AuthManager(private val g: AppGraph) {
         val st = g.limits.statusFor(client.mac, user)
         if (!st.exceeded) return null
         val end = g.limits.periodEndFor(st)
-        val until = end?.let { " Zurückgesetzt am " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(it)) + "." } ?: ""
-        return fail("limit_reached", "${st.reason}.$until", 403)
+        val loc = if (client.lang == "de") java.util.Locale.GERMAN else java.util.Locale.ENGLISH
+        val until = end?.let { Strings.trfLang(client.lang, " Zurückgesetzt am %s.", java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, loc).format(java.util.Date(it))) } ?: ""
+        return fail("limit_reached", Strings.tr(st.reason, client.lang) + "." + until, 403)
     }
 
     /**
@@ -123,7 +125,7 @@ class AuthManager(private val g: AppGraph) {
         }
         val key = (client.mac ?: client.ip) + "#apply"
         val now = System.currentTimeMillis()
-        locked(key, now)?.let { return AuthResult(false, "rate_limited", "Zu viele Versuche. Bitte in $it s erneut versuchen.", 429, retryAfterSec = it) }
+        locked(key, now)?.let { return AuthResult(false, "rate_limited", Strings.trfLang(client.lang, "Zu viele Versuche. Bitte in %d s erneut versuchen.", it), 429, retryAfterSec = it) }
         registerFailure(key, now)
 
         val username = p["username"]?.trim()?.takeIf { it.isNotEmpty() }
@@ -190,7 +192,7 @@ class AuthManager(private val g: AppGraph) {
         }
         val key = (client.mac ?: client.ip) + "#reg"
         val now = System.currentTimeMillis()
-        locked(key, now)?.let { return AuthResult(false, "rate_limited", "Zu viele Versuche. Bitte in $it s erneut versuchen.", 429, retryAfterSec = it) }
+        locked(key, now)?.let { return AuthResult(false, "rate_limited", Strings.trfLang(client.lang, "Zu viele Versuche. Bitte in %d s erneut versuchen.", it), 429, retryAfterSec = it) }
         registerFailure(key, now) // every registration counts, to stop mass-creation from one device
 
         val username = p["username"]?.trim()?.takeIf { it.isNotEmpty() }

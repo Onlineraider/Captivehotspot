@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui
 
+import com.onlineraider.captivehotspot.Strings
 import com.onlineraider.captivehotspot.data.LimitManager
 import java.text.DateFormat
 import java.util.Date
@@ -25,9 +26,9 @@ fun fmtDateTime(ms: Long): String =
 fun usageSummary(st: LimitManager.Status): String? {
     if (!st.enabled) return null
     val parts = mutableListOf<String>()
-    st.data?.let { parts += "Daten ${fmtBytes(it.dataUsed)} / ${fmtBytes(it.dataLimit)}" }
-    st.time?.let { parts += "Zeit ${fmtDuration(it.timeUsed)} / ${fmtDuration(it.timeLimit)}" }
-    if (st.exceeded) parts += "⚠ ${st.reason}"
+    st.data?.let { parts += Strings.trf("Daten %s / %s", fmtBytes(it.dataUsed), fmtBytes(it.dataLimit)) }
+    st.time?.let { parts += Strings.trf("Zeit %s / %s", fmtDuration(it.timeUsed), fmtDuration(it.timeLimit)) }
+    if (st.exceeded) parts += "⚠ ${Strings.tr(st.reason)}"
     return parts.joinToString(" · ")
 }
 

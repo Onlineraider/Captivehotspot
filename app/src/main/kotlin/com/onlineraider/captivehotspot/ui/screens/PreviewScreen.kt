@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui.screens
 
+import com.onlineraider.captivehotspot.Strings
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.onlineraider.captivehotspot.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,9 +51,9 @@ fun PreviewScreen(serverError: String?, modifier: Modifier = Modifier) {
                 val code = c.responseCode
                 val loc = c.getHeaderField("Location")
                 c.disconnect()
-                if (code in 300..399) "GET /generate_204 → $code Weiterleitung → ${loc ?: "?"}\nGenau das sieht ein noch nicht angemeldeter Client." else "GET /generate_204 → $code"
+                if (code in 300..399) Strings.trf("GET /generate_204 → %d Weiterleitung → %s\nGenau das sieht ein noch nicht angemeldeter Client.", code, loc ?: "?") else Strings.trf("GET /generate_204 → %d", code)
             } catch (e: Exception) {
-                "Test fehlgeschlagen: ${e.message}"
+                Strings.trf("Test fehlgeschlagen: %s", e.message ?: "")
             }
         }
     }

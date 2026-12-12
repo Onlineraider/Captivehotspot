@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui.screens
 
+import com.onlineraider.captivehotspot.Strings
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.onlineraider.captivehotspot.ui.components.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,11 +72,11 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
 
     val hotspot = if (portal.running) portal.hotspot else polled
     val ifaceText = when {
-        settings.manualInterface != null -> "${settings.manualInterface} (manuell)"
-        hotspot != null -> "${hotspot.name} (automatisch erkannt)"
+        settings.manualInterface != null -> Strings.trf("%s (manuell)", settings.manualInterface)
+        hotspot != null -> Strings.trf("%s (automatisch erkannt)", hotspot.name)
         else -> "Nicht erkannt – Hotspot einschalten"
     }
-    val timeoutText = TIMEOUTS.firstOrNull { it.first == settings.sessionTimeoutMin }?.second ?: "${settings.sessionTimeoutMin} Min."
+    val timeoutText = TIMEOUTS.firstOrNull { it.first == settings.sessionTimeoutMin }?.second ?: Strings.trf("%d Min.", settings.sessionTimeoutMin)
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -86,7 +87,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
             ListRow(
                 "Root-Zugriff",
                 when (val r = root) {
-                    is RootStatus.Granted -> "Erteilt (${r.provider})"
+                    is RootStatus.Granted -> Strings.trf("Erteilt (%s)", r.provider)
                     RootStatus.Checking -> "Wird geprüft …"
                     RootStatus.Denied -> "Nicht erteilt – tippen zum erneut Anfragen"
                     RootStatus.Unknown -> "Tippen, um Root-Zugriff zu prüfen"
@@ -111,16 +112,16 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
             val pending = accounts.count { it.pending }
             ListRow(
                 "Zugang & Konten",
-                "Zugangscode, Konten, Anträge" + if (pending > 0) " · $pending offen" else "",
+                Strings.tr("Zugangscode, Konten, Anträge") + if (pending > 0) Strings.trf(" · %d offen", pending) else "",
                 Icons.Rounded.Key, stackedShape(4, n), onClick = onOpenAccounts,
             ) { Icon(Icons.Rounded.ChevronRight, null) }
             ListRow(
                 "Limits",
                 if (settings.limitDataMb == 0 && settings.limitTimeMin == 0) "Kein Daten- oder Zeitlimit"
                 else listOfNotNull(
-                    settings.limitDataMb.takeIf { it > 0 }?.let { "$it MB" },
-                    settings.limitTimeMin.takeIf { it > 0 }?.let { "$it Min." },
-                ).joinToString(" · ") + " · ${settings.limitPeriod.label}",
+                    settings.limitDataMb.takeIf { it > 0 }?.let { Strings.trf("%d MB", it) },
+                    settings.limitTimeMin.takeIf { it > 0 }?.let { Strings.trf("%d Min.", it) },
+                ).joinToString(" · ") + " · ${Strings.tr(settings.limitPeriod.label)}",
                 Icons.Rounded.DataUsage, stackedShape(5, n), onClick = onOpenLimits,
             ) { Icon(Icons.Rounded.ChevronRight, null) }
             ListRow(

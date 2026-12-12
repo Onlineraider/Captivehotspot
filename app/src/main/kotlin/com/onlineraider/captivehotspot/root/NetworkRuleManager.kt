@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.root
 
+import com.onlineraider.captivehotspot.Strings
 import com.onlineraider.captivehotspot.data.Hotspot
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,7 +40,7 @@ class NetworkRuleManager {
 
     suspend fun apply(hs: Hotspot, dnsPort: Int, httpPort: Int, httpsBlock: Boolean): Boolean = mutex.withLock {
         if (!ifRe.matches(hs.name)) {
-            lastError = "Ungültiger Interface-Name: ${hs.name}"
+            lastError = Strings.trf("Ungültiger Interface-Name: %s", hs.name)
             return false
         }
         RootShell.run(cleanupScript())
@@ -72,7 +73,7 @@ class NetworkRuleManager {
         """.trimIndent()
         val (ok, out) = RootShell.run(script)
         if (!ok) {
-            lastError = "iptables-Regeln konnten nicht gesetzt werden: " + out.takeLast(3).joinToString(" ")
+            lastError = Strings.trf("iptables-Regeln konnten nicht gesetzt werden: %s", out.takeLast(3).joinToString(" "))
             RootShell.run(cleanupScript())
             return false
         }

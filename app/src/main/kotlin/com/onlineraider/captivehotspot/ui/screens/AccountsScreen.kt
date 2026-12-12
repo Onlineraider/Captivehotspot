@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui.screens
 
+import com.onlineraider.captivehotspot.Strings
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.onlineraider.captivehotspot.ui.components.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -99,10 +100,10 @@ fun AccountsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 onClick = {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/csv"
-                        putExtra(Intent.EXTRA_SUBJECT, "Captive-Portal Zugangsdaten")
+                        putExtra(Intent.EXTRA_SUBJECT, Strings.tr("Captive-Portal Zugangsdaten"))
                         putExtra(Intent.EXTRA_TEXT, vm.accountsCsv(accounts))
                     }
-                    context.startActivity(Intent.createChooser(send, "CSV exportieren"))
+                    context.startActivity(Intent.createChooser(send, Strings.tr("CSV exportieren")))
                 },
                 enabled = accounts.isNotEmpty(),
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp),
@@ -208,9 +209,9 @@ private fun AccountDetail(vm: AppViewModel, a: Account, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val lines = buildList {
-                    add("Quelle: ${statusLine(a)}")
-                    add("Erstellt: ${fmtDateTime(a.createdAt)}")
-                    a.deviceMac?.let { add("Gerät: $it") }
+                    add(Strings.trf("Quelle: %s", Strings.tr(statusLine(a))))
+                    add(Strings.trf("Erstellt: %s", fmtDateTime(a.createdAt)))
+                    a.deviceMac?.let { add(Strings.trf("Gerät: %s", it)) }
                     a.fields.forEach { (k, v) -> add("$k: $v") }
                 }
                 Text(lines.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)

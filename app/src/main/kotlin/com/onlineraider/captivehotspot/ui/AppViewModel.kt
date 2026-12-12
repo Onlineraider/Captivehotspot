@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui
 
+import com.onlineraider.captivehotspot.Strings
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -59,7 +60,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private fun say(msg: String) { _messages.tryEmit(msg) }
+    private fun say(msg: String) { _messages.tryEmit(Strings.tr(msg)) }
 
     // ------------------------------------------------------------ portal
 
@@ -144,7 +145,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             when (val r = g.portalFiles.import(uri)) {
                 is PortalFiles.ImportResult.Success -> {
                     g.settings.update { copy(customSiteName = r.name, customSiteBytes = r.bytes, customSiteImportedAt = System.currentTimeMillis()) }
-                    say("„${r.name}“ importiert (${r.files} Datei(en)).")
+                    say(Strings.trf("„%s“ importiert (%d Datei(en)).", r.name, r.files))
                 }
                 is PortalFiles.ImportResult.Failure -> say(r.message)
             }
@@ -197,7 +198,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (g.accounts.usernameTaken(u)) return "Benutzername ist schon vergeben."
         viewModelScope.launch(Dispatchers.Default) {
             g.accounts.create(u, password)
-            say("Konto „$u“ angelegt.")
+            say(Strings.trf("Konto „%s“ angelegt.", u))
         }
         return null
     }

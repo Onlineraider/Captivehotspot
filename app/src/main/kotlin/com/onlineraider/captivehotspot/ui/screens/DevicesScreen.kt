@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui.screens
 
+import com.onlineraider.captivehotspot.Strings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.onlineraider.captivehotspot.ui.components.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,8 +67,8 @@ fun DevicesScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 sorted.forEachIndexed { i, d ->
                     val online = d.mac in portal.presentMacs
-                    val ipText = (if (online) d.ip ?: "–" else "offline") +
-                        vm.deviceStatus(d).also { usage.size }.let { st -> if (st == "Authentifiziert" || st == "Wartet auf Login") "" else " · $st" }
+                    val ipText = (if (online) d.ip ?: "–" else Strings.tr("offline")) +
+                        vm.deviceStatus(d).also { usage.size }.let { st -> if (st == "Authentifiziert" || st == "Wartet auf Login") "" else " · ${Strings.tr(st)}" }
                     ListRow(
                         headline = d.displayName,
                         supporting = "${d.mac} · $ipText",
@@ -108,10 +109,10 @@ private fun DeviceDialog(vm: AppViewModel, d: Device, onDismiss: () -> Unit) {
                     value = name, onValueChange = { name = it }, label = { Text("Name") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
-                Text("MAC: ${d.mac}\nIP: ${d.ip ?: "–"}", style = MaterialTheme.typography.bodyMedium)
+                Text(Strings.trf("MAC: %s\nIP: %s", d.mac, d.ip ?: "–"), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Zuerst gesehen: ${df.format(Date(d.firstSeen))}\nZuletzt gesehen: ${df.format(Date(d.lastSeen))}" +
-                        (d.authMethod?.let { "\nLogin: $it" + (d.authUser?.let { u -> " ($u)" } ?: "") } ?: ""),
+                    Strings.trf("Zuerst gesehen: %s\nZuletzt gesehen: %s", df.format(Date(d.firstSeen)), df.format(Date(d.lastSeen))) +
+                        (d.authMethod?.let { Strings.trf("\nLogin: %s", it) + (d.authUser?.let { u -> " ($u)" } ?: "") } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

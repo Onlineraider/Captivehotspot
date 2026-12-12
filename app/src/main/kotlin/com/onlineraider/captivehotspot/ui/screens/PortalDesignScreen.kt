@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui.screens
 
+import com.onlineraider.captivehotspot.Strings
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,7 +48,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.onlineraider.captivehotspot.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -135,7 +136,7 @@ fun PortalDesignScreen(vm: AppViewModel, onPreview: (DesignDraft) -> Unit, modif
                             ) {
                                 val rotation by animateFloatAsState(if (splitMenu) 180f else 0f, label = "arrow")
                                 Icon(
-                                    Icons.Rounded.KeyboardArrowDown, "Mehr Optionen",
+                                    Icons.Rounded.KeyboardArrowDown, Strings.tr("Mehr Optionen"),
                                     Modifier.size(SplitButtonDefaults.TrailingIconSize).graphicsLayer { rotationZ = rotation },
                                 )
                             }
@@ -162,10 +163,10 @@ fun PortalDesignScreen(vm: AppViewModel, onPreview: (DesignDraft) -> Unit, modif
                                 }.getOrDefault("")
                                 val send = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Captive-Portal-Vorlage (index.html)")
+                                    putExtra(Intent.EXTRA_SUBJECT, Strings.tr("Captive-Portal-Vorlage (index.html)"))
                                     putExtra(Intent.EXTRA_TEXT, sample)
                                 }
-                                context.startActivity(Intent.createChooser(send, "Vorlage teilen"))
+                                context.startActivity(Intent.createChooser(send, Strings.tr("Vorlage teilen")))
                             },
                         )
                     }
@@ -177,11 +178,11 @@ fun PortalDesignScreen(vm: AppViewModel, onPreview: (DesignDraft) -> Unit, modif
                     Column(Modifier.weight(1f)) {
                         Text(settings.customSiteName!!, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "${settings.customSiteBytes / 1024} KB · importiert ${df.format(Date(settings.customSiteImportedAt))}",
+                            Strings.trf("%d KB · importiert %s", settings.customSiteBytes / 1024, df.format(Date(settings.customSiteImportedAt))),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = vm::removeSite) { Icon(Icons.Rounded.Delete, "Entfernen") }
+                    IconButton(onClick = vm::removeSite) { Icon(Icons.Rounded.Delete, Strings.tr("Entfernen")) }
                 }
             } else {
                 Text(

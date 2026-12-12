@@ -156,3 +156,12 @@ async function apply(name, email) { const r = await api('/api/apply', {name, ema
 ```
 A full page with login, registration, application form, usage display and polling is in
 [`examples/custom-portal/index.html`](examples/custom-portal/index.html).
+
+## Languages
+
+The app UI follows the device language (German → German, every other language → English).
+The portal API picks the language of the *client* from its `Accept-Language` header: `message` fields
+of `/api/login`, `/api/register` and `/api/apply`, the default title (when it was not changed in the
+app) and `{{title}}` / `--portal-title` come back in German or English. Error `error` codes
+(`invalid_credentials`, `limit_reached`, …) are language independent – use them in your own site to
+show your own texts. `/api/status` additionally returns `"lang": "de" | "en"`.

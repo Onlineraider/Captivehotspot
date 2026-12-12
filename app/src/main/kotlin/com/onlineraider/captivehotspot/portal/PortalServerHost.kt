@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.portal
 
+import com.onlineraider.captivehotspot.Strings
 import com.onlineraider.captivehotspot.AppGraph
 import com.onlineraider.captivehotspot.Ports
 import fi.iki.elonen.NanoHTTPD
@@ -19,7 +20,7 @@ class PortalServerHost(private val g: AppGraph) {
                 s.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
                 web = s
             } catch (e: Exception) {
-                return "HTTP-Server konnte nicht starten (Port ${Ports.HTTP} belegt?): ${e.message}"
+                return Strings.trf("HTTP-Server konnte nicht starten (Port %d belegt?): %s", Ports.HTTP, e.message ?: "")
             }
         }
         webRefs++

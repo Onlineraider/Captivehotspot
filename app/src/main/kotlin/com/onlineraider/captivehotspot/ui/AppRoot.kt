@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui
 
+import com.onlineraider.captivehotspot.Strings
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -33,7 +34,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import com.onlineraider.captivehotspot.ui.components.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -130,7 +131,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                 title = { Text(current.title, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     if (!showNav) {
-                        IconButton(onClick = { pop() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Zurück") }
+                        IconButton(onClick = { pop() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, Strings.tr("Zurück")) }
                     }
                 },
                 scrollBehavior = scroll,

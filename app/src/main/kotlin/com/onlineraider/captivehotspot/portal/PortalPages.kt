@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.portal
 
+import com.onlineraider.captivehotspot.Strings
 import com.onlineraider.captivehotspot.data.PortalConfig
 import org.json.JSONObject
 
@@ -25,8 +26,8 @@ object PortalPages {
         put("apply", cfg.applicationsEnabled)
     }
 
-    fun defaultPage(cfg: PortalConfig): String {
-        val title = cfg.title.ifBlank { "Willkommen im WLAN" }
+    fun defaultPage(cfg: PortalConfig, lang: String = "de"): String {
+        val title = com.onlineraider.captivehotspot.data.PortalDefaults.titleFor(cfg.title, lang)
         val greeting = cfg.greeting
         val clientCfg = JSONObject().apply {
             put("methods", methodsJson(cfg))
@@ -39,10 +40,11 @@ object PortalPages {
             .replace("%%CFG%%", clientCfg)
     }
 
-    fun connectedPage(): String =
-        "<!doctype html><html lang=\"de\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
-            "<title>Verbunden</title></head><body style=\"font-family:sans-serif;text-align:center;padding:48px 24px\">" +
-            "<h1>&#10003; Du bist verbunden</h1><p>Du hast bereits Internetzugriff. Lade die Seite neu, die du aufrufen wolltest.</p></body></html>"
+    fun connectedPage(lang: String = "de"): String =
+        "<!doctype html><html lang=\"$lang\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+            "<title>" + Strings.tr("Verbunden", lang) + "</title></head><body style=\"font-family:sans-serif;text-align:center;padding:48px 24px\">" +
+            "<h1>&#10003; " + Strings.tr("Du bist verbunden", lang) + "</h1><p>" +
+            Strings.tr("Du hast bereits Internetzugriff. Lade die Seite neu, die du aufrufen wolltest.", lang) + "</p></body></html>"
 
     private const val TEMPLATE = """<!doctype html>
 <html lang="de">

@@ -62,6 +62,10 @@ data class PortalConfig(
 /** Standard look used when a custom site does not take the app's title/greeting/theme. */
 object PortalDefaults {
     const val TITLE = "Willkommen im WLAN"
+
+    /** The configured title, or the (translated) standard title when blank/unchanged. */
+    fun titleFor(title: String, lang: String): String =
+        if (title.isBlank() || title == TITLE) com.onlineraider.captivehotspot.Strings.tr(TITLE, lang) else title
     val COLOR = PortalColor.LILA
 }
 
