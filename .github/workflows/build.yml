@@ -53,6 +53,10 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/debug/*.apk dist/CaptiveHotspot-debug.apk
 
+      - name: Verify the R8-minified release build compiles (unsigned, not published)
+        if: env.HAS_KEYSTORE != 'true'
+        run: ./gradlew --no-daemon assembleRelease
+
       - uses: actions/upload-artifact@v4
         with:
           name: CaptiveHotspot-apk
