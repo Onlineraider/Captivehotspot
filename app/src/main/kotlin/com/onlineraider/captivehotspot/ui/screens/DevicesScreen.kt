@@ -1,5 +1,15 @@
 package com.onlineraider.captivehotspot.ui.screens
 
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.onlineraider.captivehotspot.ui.components.Caption
+import com.onlineraider.captivehotspot.ui.components.DetailSheet
+import com.onlineraider.captivehotspot.ui.components.SectionHeader
+import com.onlineraider.captivehotspot.ui.components.SheetHeader
+import com.onlineraider.captivehotspot.ui.components.UsageBlock
 import com.onlineraider.captivehotspot.Strings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,56 +100,50 @@ fun DevicesScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     }
 
     val dev = devices.firstOrNull { it.mac == selected }
-    if (dev != null) DeviceDialog(vm, dev) { selected = null }
+    if (dev != null) DeviceSheet(vm, dev) { selected = null }
 }
 
 @Composable
-private fun DeviceDialog(vm: AppViewModel, d: Device, onDismiss: () -> Unit) {
+private fun DeviceSheet(vm: AppViewModel, d: Device, onDismiss: () -> Unit) {
     var name by remember(d.mac) { mutableStateOf(d.name.orEmpty()) }
     var dataText by remember(d.mac) { mutableStateOf(overrideText(d.dataLimitMb)) }
     var timeText by remember(d.mac) { mutableStateOf(overrideText(d.timeLimitMin)) }
     val st = vm.limitStatus(d)
     val df = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(d.displayName) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it }, label = { Text("Name") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                Text(Strings.trf("MAC: %s\nIP: %s", d.mac, d.ip ?: "–"), style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    Strings.trf("Zuerst gesehen: %s\nZuletzt gesehen: %s", df.format(Date(d.firstSeen)), df.format(Date(d.lastSeen))) +
-                        (d.authMethod?.let { Strings.trf("\nLogin: %s", it) + (d.authUser?.let { u -> " ($u)" } ?: "") } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Dauerhaft sperren (Blacklist)", Modifier.weight(1f))
-                    Switch(checked = d.blocked, onCheckedChange = { vm.setDeviceBlocked(d.mac, it) })
-                }
-                Text("Limits für dieses Gerät", style = MaterialTheme.typography.titleSmall)
-                usageSummary(st)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                OverrideFields(dataText, { dataText = it }, timeText, { timeText = it })
-                TextButton(onClick = { vm.resetUsage("mac", d.mac) }) { Text("Nutzung zurücksetzen") }
+    DetailSheet(onDismiss) {
+        SheetHeader(deviceIcon(d.type), d.displayName, "${d.mac} · ${d.ip ?: "–"}")
+        OutlinedTextField(
+            value = name, onValueChange = { name = it }, label = { Text("Name") },
+            singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+        )
+        SectionHeader("Nutzung", inset = 4.dp)
+        UsageBlock(st)
+        SectionHeader("Eigene Limits", inset = 4.dp)
+        OverrideFields(dataText, { dataText = it }, timeText, { timeText = it })
+        TextButton(onClick = { vm.resetUsage("mac", d.mac) }) { Text("Nutzung zurücksetzen") }
+        ListRow("Sperren", "Dauerhaft kein Zugriff (Blacklist)", Icons.Rounded.Block, stackedShape(0, 1)) {
+            Switch(checked = d.blocked, onCheckedChange = { vm.setDeviceBlocked(d.mac, it) })
+        }
+        Caption(
+            Strings.trf("Zuerst gesehen: %s\nZuletzt gesehen: %s", df.format(Date(d.firstSeen)), df.format(Date(d.lastSeen))) +
+                (d.authMethod?.let { Strings.trf("\nLogin: %s", it) + (d.authUser?.let { u -> " ($u)" } ?: "") } ?: ""),
+            inset = 4.dp,
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { vm.forgetDevice(d.mac); onDismiss() }) {
+                Text("Vergessen", color = MaterialTheme.colorScheme.error)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                vm.renameDevice(d.mac, name)
-                val dd = parseOverride(dataText)
-                val tt = parseOverride(timeText)
-                if (dd != null && tt != null) vm.setDeviceLimits(d.mac, dd, tt)
-                onDismiss()
-            }) { Text("Speichern") }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { vm.forgetDevice(d.mac); onDismiss() }) { Text("Vergessen") }
-                TextButton(onClick = onDismiss) { Text("Abbrechen") }
-            }
-        },
-    )
+            Spacer(Modifier.weight(1f))
+            Button(
+                onClick = {
+                    vm.renameDevice(d.mac, name)
+                    val dd = parseOverride(dataText)
+                    val tt = parseOverride(timeText)
+                    if (dd != null && tt != null) vm.setDeviceLimits(d.mac, dd, tt)
+                    onDismiss()
+                },
+                modifier = Modifier.heightIn(min = 56.dp),
+            ) { Text("Speichern") }
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui.screens
 
+import com.onlineraider.captivehotspot.ui.components.SectionHeader
 import com.onlineraider.captivehotspot.Strings
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +84,9 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            val n = 7
+            SectionHeader("Netzwerk")
+            Spacer(Modifier.height(4.dp))
+            val n = 4
             ListRow(
                 "Root-Zugriff",
                 when (val r = root) {
@@ -106,14 +109,20 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
                 "HTTPS blockieren", "Verbindungen auf Port 443 werden vor dem Login abgelehnt",
                 Icons.Rounded.Lock, stackedShape(2, n),
             ) { Switch(checked = settings.httpsBlock, onCheckedChange = vm::setHttpsBlock) }
-            ListRow("Sitzungs-Timeout", timeoutText, Icons.Rounded.Timer, stackedShape(3, n), onClick = { timeoutDialog = true }) {
-                Icon(Icons.Rounded.ChevronRight, null)
-            }
+            ListRow(
+                "Tethering-Offload aus", "Verhindert, dass bestehende Verbindungen die Regeln umgehen (Dienst-Start)",
+                Icons.Rounded.Speed, stackedShape(3, n),
+            ) { Switch(checked = settings.disableOffload, onCheckedChange = vm::setOffload) }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SectionHeader("Zugang")
+            Spacer(Modifier.height(4.dp))
             val pending = accounts.count { it.pending }
             ListRow(
                 "Zugang & Konten",
                 Strings.tr("Zugangscode, Konten, Anträge") + if (pending > 0) Strings.trf(" · %d offen", pending) else "",
-                Icons.Rounded.Key, stackedShape(4, n), onClick = onOpenAccounts,
+                Icons.Rounded.Key, stackedShape(0, 3), onClick = onOpenAccounts,
             ) { Icon(Icons.Rounded.ChevronRight, null) }
             ListRow(
                 "Limits",
@@ -122,12 +131,11 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
                     settings.limitDataMb.takeIf { it > 0 }?.let { Strings.trf("%d MB", it) },
                     settings.limitTimeMin.takeIf { it > 0 }?.let { Strings.trf("%d Min.", it) },
                 ).joinToString(" · ") + " · ${Strings.tr(settings.limitPeriod.label)}",
-                Icons.Rounded.DataUsage, stackedShape(5, n), onClick = onOpenLimits,
+                Icons.Rounded.DataUsage, stackedShape(1, 3), onClick = onOpenLimits,
             ) { Icon(Icons.Rounded.ChevronRight, null) }
-            ListRow(
-                "Tethering-Offload aus", "Verhindert, dass bestehende Verbindungen die Regeln umgehen (Dienst-Start)",
-                Icons.Rounded.Speed, stackedShape(6, n),
-            ) { Switch(checked = settings.disableOffload, onCheckedChange = vm::setOffload) }
+            ListRow("Sitzungs-Timeout", timeoutText, Icons.Rounded.Timer, stackedShape(2, 3), onClick = { timeoutDialog = true }) {
+                Icon(Icons.Rounded.ChevronRight, null)
+            }
         }
 
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)

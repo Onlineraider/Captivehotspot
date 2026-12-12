@@ -68,12 +68,15 @@ fun NumberField(value: String, onChange: (String) -> Unit, label: String, suppor
     )
 }
 
-/** Data/time override inputs: empty = standard, 0 = unlimited. */
+/** Data/time override inputs side by side: empty = standard, 0 = unlimited. */
 @Composable
 fun OverrideFields(dataText: String, onData: (String) -> Unit, timeText: String, onTime: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        NumberField(dataText, onData, "Datenlimit (MB)", "Leer = Standard, 0 = unbegrenzt")
-        NumberField(timeText, onTime, "Zeitlimit (Minuten)", "Leer = Standard, 0 = unbegrenzt")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            UnitField(dataText, onData, "Daten", "MB", "Standard", Modifier.weight(1f))
+            UnitField(timeText, onTime, "Zeit", "Min.", "Standard", Modifier.weight(1f))
+        }
+        Caption("Leer = Standard · 0 = unbegrenzt", inset = 4.dp)
     }
 }
 
