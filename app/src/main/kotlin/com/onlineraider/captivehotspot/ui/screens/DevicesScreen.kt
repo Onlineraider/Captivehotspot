@@ -29,7 +29,11 @@ import com.onlineraider.captivehotspot.ui.AppViewModel
 import com.onlineraider.captivehotspot.ui.components.EmptyState
 import com.onlineraider.captivehotspot.ui.components.ListRow
 import com.onlineraider.captivehotspot.ui.components.deviceIcon
+import com.onlineraider.captivehotspot.ui.components.OverrideFields
+import com.onlineraider.captivehotspot.ui.components.overrideText
 import com.onlineraider.captivehotspot.ui.components.stackedShape
+import com.onlineraider.captivehotspot.ui.parseOverride
+import com.onlineraider.captivehotspot.ui.usageSummary
 import java.text.DateFormat
 import java.util.Date
 
@@ -38,6 +42,7 @@ fun DevicesScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     val devices by vm.devices.collectAsStateWithLifecycle()
     val portal by vm.portal.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val usage by vm.usageRecords.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<String?>(null) }
 
     val sorted = devices.sortedWith(
@@ -61,7 +66,8 @@ fun DevicesScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 sorted.forEachIndexed { i, d ->
                     val online = d.mac in portal.presentMacs
-                    val ipText = if (online) d.ip ?: "–" else "offline"
+                    val ipText = (if (online) d.ip ?: "–" else "offline") +
+                        vm.deviceStatus(d).also { usage.size }.let { st -> if (st == "Authentifiziert" || st == "Wartet auf Login") "" else " · $st" }
                     ListRow(
                         headline = d.displayName,
                         supporting = "${d.mac} · $ipText",
@@ -89,12 +95,15 @@ fun DevicesScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun DeviceDialog(vm: AppViewModel, d: Device, onDismiss: () -> Unit) {
     var name by remember(d.mac) { mutableStateOf(d.name.orEmpty()) }
+    var dataText by remember(d.mac) { mutableStateOf(overrideText(d.dataLimitMb)) }
+    var timeText by remember(d.mac) { mutableStateOf(overrideText(d.timeLimitMin)) }
+    val st = vm.limitStatus(d)
     val df = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(d.displayName) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it }, label = { Text("Name") },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -107,13 +116,23 @@ private fun DeviceDialog(vm: AppViewModel, d: Device, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Dauerhaft sperren", Modifier.weight(1f))
+                    Text("Dauerhaft sperren (Blacklist)", Modifier.weight(1f))
                     Switch(checked = d.blocked, onCheckedChange = { vm.setDeviceBlocked(d.mac, it) })
                 }
+                Text("Limits für dieses Gerät", style = MaterialTheme.typography.titleSmall)
+                usageSummary(st)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                OverrideFields(dataText, { dataText = it }, timeText, { timeText = it })
+                TextButton(onClick = { vm.resetUsage("mac", d.mac) }) { Text("Nutzung zurücksetzen") }
             }
         },
         confirmButton = {
-            TextButton(onClick = { vm.renameDevice(d.mac, name); onDismiss() }) { Text("Speichern") }
+            TextButton(onClick = {
+                vm.renameDevice(d.mac, name)
+                val dd = parseOverride(dataText)
+                val tt = parseOverride(timeText)
+                if (dd != null && tt != null) vm.setDeviceLimits(d.mac, dd, tt)
+                onDismiss()
+            }) { Text("Speichern") }
         },
         dismissButton = {
             Row {

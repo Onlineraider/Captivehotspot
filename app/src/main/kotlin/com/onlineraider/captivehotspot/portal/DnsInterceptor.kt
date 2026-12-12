@@ -76,7 +76,7 @@ class DnsInterceptor(private val port: Int) {
         val g = CaptiveApp.graph
         val mac = g.macFor(ip) ?: return@runBlocking false
         val d = g.devices.get(mac) ?: return@runBlocking false
-        val ok = com.onlineraider.captivehotspot.data.Policy.isActive(d, g.settings.value)
+        val ok = g.canAccess(d)
         if (ok) g.rules.allow(mac, ip)
         ok
     }

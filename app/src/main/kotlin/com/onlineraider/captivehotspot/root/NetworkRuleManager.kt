@@ -24,6 +24,7 @@ class NetworkRuleManager {
     private val mutex = Mutex()
     private val whitelist = HashMap<String, String>() // mac -> ip currently in the chains
     private var useMac = true
+    private val lastBytes = HashMap<String, Long>() // mac -> bytes of the current rule pair at last poll
 
     @Volatile var applied: Applied? = null
         private set
@@ -43,6 +44,7 @@ class NetworkRuleManager {
         }
         RootShell.run(cleanupScript())
         whitelist.clear()
+        lastBytes.clear()
         applied = null
         val i = hs.name
         val https = if (httpsBlock) "REJECT --reject-with tcp-reset" else "DROP"
@@ -64,6 +66,8 @@ class NetworkRuleManager {
             $IPT -A CPH_IN -p tcp --dport $httpPort -j ACCEPT
             $IPT -A CPH_IN -p udp --dport $dnsPort -j ACCEPT
             $IPT -I INPUT 1 -i $i -j CPH_IN
+            $IPT -N CPH_OUT
+            $IPT -I FORWARD 1 -o $i -j CPH_OUT
             )
         """.trimIndent()
         val (ok, out) = RootShell.run(script)
@@ -91,17 +95,20 @@ class NetworkRuleManager {
         val a = applied ?: return true
         val i = a.hotspot.name
         val (_, out) = RootShell.run(
-            "$IPT -t nat -S PREROUTING | sed -n 2p; $IPT -S FORWARD | sed -n 2p; $IPT -S INPUT | sed -n 2p"
+            "$IPT -t nat -S PREROUTING | sed -n 2p; $IPT -S FORWARD | sed -n 2,3p; $IPT -S INPUT | sed -n 2p"
         )
         val okNat = out.any { it.contains("-j CPH_PRE") }
         val okFwd = out.any { it.contains("-j CPH_FWD") && it.contains("FORWARD") }
+        val okOut = out.any { it.contains("-j CPH_OUT") }
         val okIn = out.any { it.contains("-j CPH_IN") }
-        if (okNat && okFwd && okIn) return true
+        if (okNat && okFwd && okOut && okIn) return true
         // Rules were removed or pushed down by the tethering stack: re-insert our jumps first.
         val fix = listOf(
             "while $IPT -t nat -D PREROUTING -i $i -j CPH_PRE 2>/dev/null; do :; done",
             "while $IPT -D FORWARD -i $i -j CPH_FWD 2>/dev/null; do :; done",
             "while $IPT -D INPUT -i $i -j CPH_IN 2>/dev/null; do :; done",
+            "while $IPT -D FORWARD -o $i -j CPH_OUT 2>/dev/null; do :; done",
+            "$IPT -I FORWARD 1 -o $i -j CPH_OUT",
             "$IPT -t nat -I PREROUTING 1 -i $i -j CPH_PRE",
             "$IPT -I FORWARD 1 -i $i -j CPH_FWD",
             "$IPT -I INPUT 1 -i $i -j CPH_IN",
@@ -125,13 +132,17 @@ class NetworkRuleManager {
         whitelist[m]?.let { old -> cmds += revokeCmds(m, old) }
         cmds += allowCmds(m, ip)
         val (ok, _) = RootShell.run(cmds)
-        if (ok) whitelist[m] = ip
+        if (ok) {
+            whitelist[m] = ip
+            lastBytes[m] = 0L // fresh rules start counting at zero
+        }
         ok
     }
 
     suspend fun revoke(mac: String): Boolean = mutex.withLock {
         val m = mac.lowercase()
         val ip = whitelist.remove(m) ?: return true
+        lastBytes.remove(m)
         if (applied == null) return true
         RootShell.run(revokeCmds(m, ip) + "conntrack -D -s $ip >/dev/null 2>&1; true")
         true
@@ -148,6 +159,7 @@ class NetworkRuleManager {
                 cmds += revokeCmds(mac, ip)
                 if (want == null) cmds += "conntrack -D -s $ip >/dev/null 2>&1; true"
                 newMap.remove(mac)
+                lastBytes.remove(mac)
             }
         }
         for ((mac, ip) in desired) {
@@ -155,6 +167,7 @@ class NetworkRuleManager {
             if (newMap[mac] != ip) {
                 cmds += allowCmds(mac, ip)
                 newMap[mac] = ip
+                lastBytes[mac] = 0L
             }
         }
         if (cmds.isNotEmpty()) {
@@ -165,6 +178,35 @@ class NetworkRuleManager {
     }
 
     fun whitelisted(): Map<String, String> = HashMap(whitelist)
+
+    /** New bytes (up + down) per whitelisted MAC since the previous call, read from iptables counters. */
+    suspend fun pollBytes(): Map<String, Long> = mutex.withLock {
+        if (applied == null || whitelist.isEmpty()) return@withLock emptyMap()
+        val (_, out) = RootShell.run("$IPT -nvxL CPH_FWD; echo '---'; $IPT -nvxL CPH_OUT")
+        val sep = out.indexOf("---")
+        if (sep < 0) return@withLock emptyMap()
+        val perIp = HashMap<String, Long>()
+        fun parse(lines: List<String>, srcColumn: Boolean) {
+            for (l in lines) {
+                val t = l.trim().split(Regex("\\s+"))
+                if (t.size < 9 || t[0].toLongOrNull() == null || t[2] != "RETURN") continue
+                val ip = if (srcColumn) t[7] else t[8]
+                if (!ipRe.matches(ip)) continue
+                perIp[ip] = (perIp[ip] ?: 0L) + (t[1].toLongOrNull() ?: 0L)
+            }
+        }
+        parse(out.subList(0, sep), true)
+        parse(out.subList(sep + 1, out.size), false)
+        val deltas = HashMap<String, Long>()
+        for ((mac, ip) in whitelist) {
+            val total = perIp[ip] ?: continue
+            val last = lastBytes[mac] ?: 0L
+            val d = if (total >= last) total - last else total // counter reset -> start over
+            lastBytes[mac] = total
+            if (d > 0) deltas[mac] = d
+        }
+        deltas
+    }
 
     /** Removes every rule and chain this app ever created. Safe to call at any time. */
     suspend fun cleanup(): Boolean = mutex.withLock {
@@ -179,6 +221,7 @@ class NetworkRuleManager {
         val cmds = mutableListOf(
             "$IPT -t nat -C CPH_PRE -s $ip $m -j RETURN 2>/dev/null || $IPT -t nat -I CPH_PRE 1 -s $ip $m -j RETURN",
             "$IPT -C CPH_FWD -s $ip $m -j RETURN 2>/dev/null || $IPT -I CPH_FWD 1 -s $ip $m -j RETURN",
+            "$IPT -C CPH_OUT -d $ip -j RETURN 2>/dev/null || $IPT -A CPH_OUT -d $ip -j RETURN",
         )
         if (useMac) {
             cmds += "$IP6T -C CPH_FWD6 -m mac --mac-source $mac -j RETURN 2>/dev/null || $IP6T -I CPH_FWD6 1 -m mac --mac-source $mac -j RETURN 2>/dev/null; true"
@@ -191,6 +234,7 @@ class NetworkRuleManager {
         val cmds = mutableListOf(
             "while $IPT -t nat -D CPH_PRE -s $ip $m -j RETURN 2>/dev/null; do :; done",
             "while $IPT -D CPH_FWD -s $ip $m -j RETURN 2>/dev/null; do :; done",
+            "while $IPT -D CPH_OUT -d $ip -j RETURN 2>/dev/null; do :; done",
         )
         if (useMac) {
             cmds += "while $IP6T -D CPH_FWD6 -m mac --mac-source $mac -j RETURN 2>/dev/null; do :; done; true"
@@ -215,6 +259,7 @@ class NetworkRuleManager {
                 block(IPT, "nat", "PREROUTING", "CPH_PRE"),
                 block(IPT, "", "FORWARD", "CPH_FWD"),
                 block(IPT, "", "INPUT", "CPH_IN"),
+                block(IPT, "", "FORWARD", "CPH_OUT"),
                 block(IP6T, "", "FORWARD", "CPH_FWD6"),
                 "true",
             ).joinToString("\n")

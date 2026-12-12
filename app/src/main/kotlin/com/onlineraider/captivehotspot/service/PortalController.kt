@@ -45,7 +45,7 @@ object PortalController {
     /** Applies a device's manual allow/deny immediately when the portal is running. */
     suspend fun syncDevice(mac: String) {
         val d = g.devices.get(mac) ?: return
-        val active = com.onlineraider.captivehotspot.data.Policy.isActive(d, g.settings.value)
+        val active = g.canAccess(d)
         val ip = d.ip
         if (active && ip != null && mac in g.state.value.presentMacs) g.rules.allow(mac, ip) else g.rules.revoke(mac)
     }

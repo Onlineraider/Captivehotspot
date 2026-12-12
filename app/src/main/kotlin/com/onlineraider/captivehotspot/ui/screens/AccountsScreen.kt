@@ -7,16 +7,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -27,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,29 +44,57 @@ import com.onlineraider.captivehotspot.data.Account
 import com.onlineraider.captivehotspot.ui.AppViewModel
 import com.onlineraider.captivehotspot.ui.components.EmptyState
 import com.onlineraider.captivehotspot.ui.components.ListRow
+import com.onlineraider.captivehotspot.ui.components.OverrideFields
+import com.onlineraider.captivehotspot.ui.components.overrideText
 import com.onlineraider.captivehotspot.ui.components.stackedShape
+import com.onlineraider.captivehotspot.ui.fmtDateTime
+import com.onlineraider.captivehotspot.ui.parseOverride
+import com.onlineraider.captivehotspot.ui.usageSummary
 
+/** "Zugang & Konten": access code, accounts, registration, applications (Anträge) and the record list. */
 @Composable
 fun AccountsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val usage by vm.usageRecords.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var addDialog by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<String?>(null) }
 
+    var codeOn by rememberSaveable { mutableStateOf(settings.codeRequired) }
+    var code by rememberSaveable { mutableStateOf(settings.accessCode) }
+    var codeError by rememberSaveable { mutableStateOf(false) }
+
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Text("Zugangscode", style = MaterialTheme.typography.titleSmall)
+        SwitchLine("Zugangscode erforderlich", "Clients müssen vor dem Login einen gemeinsamen Code eingeben", codeOn) {
+            codeOn = it
+            if (!it) codeError = false
+        }
+        OutlinedTextField(
+            value = code, onValueChange = { code = it; codeError = false }, label = { Text("Zugangscode") },
+            enabled = codeOn, isError = codeError, singleLine = true,
+            supportingText = { Text(if (codeError) "Mindestens 4 Zeichen erforderlich" else "Wird Clients vor dem Login abgefragt") },
+            shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = { codeError = !vm.saveAccessCode(codeOn, code) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) { Text("Code speichern") }
+
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+        Text("Konten & Registrierung", style = MaterialTheme.typography.titleSmall)
         SwitchLine("Benutzerkonten aktivieren", "Clients können sich mit Benutzername und Passwort anmelden", settings.accountsEnabled, vm::setAccountsEnabled)
-        SwitchLine("Registrierung über Portal erlauben", "Clients (bzw. deine eigene Seite) dürfen über /api/register Daten und Zugangsdaten speichern", settings.selfRegistration, vm::setSelfRegistration)
-        SwitchLine("Registrierungen automatisch freigeben", "Aus: Du gibst jeden Eintrag hier manuell frei", settings.autoApproveRegistrations, vm::setAutoApprove)
+        SwitchLine("Registrierung über Portal erlauben", "Clients (bzw. deine Seite) dürfen über /api/register Daten und Zugangsdaten speichern", settings.selfRegistration, vm::setSelfRegistration)
+        SwitchLine("Registrierungen automatisch freigeben", "Aus: Du gibst jede Registrierung hier manuell frei", settings.autoApproveRegistrations, vm::setAutoApprove)
+        SwitchLine("Anträge erlauben", "Antragsformular (/api/apply): Du musst jeden Antrag annehmen – auch wenn Registrierung aus ist", settings.applicationsEnabled, vm::setApplicationsEnabled)
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { addDialog = true },
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-            ) { Text("Konto anlegen") }
+            Button(onClick = { addDialog = true }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Konto anlegen") }
             OutlinedButton(
                 onClick = {
                     val send = Intent(Intent.ACTION_SEND).apply {
@@ -77,15 +110,21 @@ fun AccountsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         }
 
         if (accounts.isEmpty()) {
-            EmptyState("Noch keine Einträge", "Lege Konten an oder erlaube die Registrierung über das Portal.")
+            EmptyState("Noch keine Einträge", "Lege Konten an, erlaube Registrierung oder Anträge über das Portal.")
         } else {
+            val sorted = accounts.sortedWith(compareByDescending<Account> { it.pending }.thenByDescending { it.createdAt })
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                accounts.sortedByDescending { it.createdAt }.forEachIndexed { i, a ->
+                sorted.forEachIndexed { i, a ->
                     ListRow(
-                        headline = a.username ?: a.fields["email"] ?: a.fields.values.firstOrNull() ?: "Eintrag",
-                        supporting = (if (a.source == "portal") "Portal" else "App") + if (a.approved) "" else " · wartet auf Freigabe",
-                        icon = if (a.source == "portal") Icons.Rounded.PersonAdd else Icons.Rounded.Key,
-                        shape = stackedShape(i, accounts.size),
+                        headline = a.username ?: a.fields["name"] ?: a.fields["email"] ?: a.fields.values.firstOrNull() ?: "Eintrag",
+                        supporting = statusLine(a),
+                        icon = when {
+                            a.blocked -> Icons.Rounded.Block
+                            a.pending -> Icons.Rounded.HourglassTop
+                            a.source == "app" -> Icons.Rounded.Key
+                            else -> Icons.Rounded.PersonAdd
+                        },
+                        shape = stackedShape(i, sorted.size),
                         onClick = { detail = a.id },
                         trailing = { Switch(checked = a.approved, onCheckedChange = { vm.setAccountApproved(a.id, it) }) },
                     )
@@ -96,7 +135,25 @@ fun AccountsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 
     if (addDialog) AddAccountDialog(vm) { addDialog = false }
     val acc = accounts.firstOrNull { it.id == detail }
-    if (acc != null) AccountDetail(acc, onDelete = { vm.deleteAccount(acc.id); detail = null }) { detail = null }
+    if (acc != null) {
+        @Suppress("UNUSED_VARIABLE") val tick = usage // recompose when counters change
+        AccountDetail(vm, acc) { detail = null }
+    }
+}
+
+private fun statusLine(a: Account): String {
+    val src = when (a.source) {
+        "portal" -> "Registrierung"
+        "application" -> "Antrag"
+        else -> "App"
+    }
+    val st = when {
+        a.blocked -> " · gesperrt"
+        a.rejected -> " · abgelehnt"
+        !a.approved -> " · wartet auf Entscheidung"
+        else -> ""
+    }
+    return src + st
 }
 
 @Composable
@@ -140,24 +197,60 @@ private fun AddAccountDialog(vm: AppViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun AccountDetail(a: Account, onDelete: () -> Unit, onDismiss: () -> Unit) {
-    var confirm by remember { mutableStateOf(false) }
+private fun AccountDetail(vm: AppViewModel, a: Account, onDismiss: () -> Unit) {
+    var confirm by remember(a.id) { mutableStateOf(false) }
+    var dataText by remember(a.id) { mutableStateOf(overrideText(a.dataLimitMb)) }
+    var timeText by remember(a.id) { mutableStateOf(overrideText(a.timeLimitMin)) }
+    val st = a.username?.let { vm.userLimitStatus(it) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(a.username ?: "Eintrag") },
         text = {
-            val lines = buildList {
-                add("Quelle: ${if (a.source == "portal") "Portal-Registrierung" else "App"}")
-                a.deviceMac?.let { add("Gerät: $it") }
-                a.fields.forEach { (k, v) -> add("$k: $v") }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val lines = buildList {
+                    add("Quelle: ${statusLine(a)}")
+                    add("Erstellt: ${fmtDateTime(a.createdAt)}")
+                    a.deviceMac?.let { add("Gerät: $it") }
+                    a.fields.forEach { (k, v) -> add("$k: $v") }
+                }
+                Text(lines.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
+                if (a.pending) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { vm.setAccountApproved(a.id, true); onDismiss() }, modifier = Modifier.weight(1f)) { Text("Annehmen") }
+                        OutlinedButton(onClick = { vm.rejectApplication(a.id); onDismiss() }, modifier = Modifier.weight(1f)) { Text("Ablehnen") }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Gesperrt (Blacklist)")
+                        Text("Kein Zugriff – auch nicht über andere Geräte", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = a.blocked, onCheckedChange = { vm.setAccountBlocked(a.id, it) })
+                }
+                if (a.username != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("Limits für diesen Benutzer", style = MaterialTheme.typography.titleSmall)
+                    st?.let { s -> usageSummary(s)?.let { Text(it, style = MaterialTheme.typography.bodySmall) } }
+                    OverrideFields(dataText, { dataText = it }, timeText, { timeText = it })
+                    TextButton(onClick = { vm.resetUsage("user", a.username) }) { Text("Nutzung zurücksetzen") }
+                }
             }
-            Text(lines.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
         },
         confirmButton = {
-            TextButton(onClick = { if (confirm) onDelete() else confirm = true }) {
-                Text(if (confirm) "Wirklich löschen?" else "Löschen", color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = {
+                val d = parseOverride(dataText)
+                val t = parseOverride(timeText)
+                if (d != null && t != null) vm.setAccountLimits(a.id, d, t)
+                onDismiss()
+            }) { Text("Speichern") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { if (confirm) { vm.deleteAccount(a.id); onDismiss() } else confirm = true }) {
+                    Text(if (confirm) "Wirklich löschen?" else "Löschen", color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = onDismiss) { Text("Schließen") }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Schließen") } },
     )
 }

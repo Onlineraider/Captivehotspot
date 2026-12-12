@@ -13,6 +13,13 @@ enum class PortalColor(val label: String, val hex: String) {
 
 enum class DeviceType { PHONE, TABLET, LAPTOP, OTHER }
 
+enum class LimitPeriod(val label: String) {
+    DAILY("Täglich"), WEEKLY("Wöchentlich"), MONTHLY("Monatlich"), CUSTOM("Eigener Zeitraum"), TOTAL("Gesamt")
+}
+
+/** What a limit is counted against. */
+enum class LimitBinding(val label: String) { MAC("Gerät (MAC)"), USER("Benutzername"), BOTH("Beides") }
+
 data class PortalSettings(
     val mode: PortalMode = PortalMode.DEFAULT,
     val title: String = "",
@@ -30,6 +37,13 @@ data class PortalSettings(
     val customSiteName: String? = null,
     val customSiteBytes: Long = 0L,
     val customSiteImportedAt: Long = 0L,
+    val applicationsEnabled: Boolean = false,
+    val customThemeEnabled: Boolean = true, // custom sites may use title/greeting/accent (placeholders + API)
+    val limitDataMb: Int = 0,          // 0 = unlimited
+    val limitTimeMin: Int = 0,         // 0 = unlimited
+    val limitPeriod: LimitPeriod = LimitPeriod.DAILY,
+    val limitCustomHours: Int = 24,
+    val limitBinding: LimitBinding = LimitBinding.MAC,
 )
 
 /** The subset of settings that decides what clients see; also used for live previews. */
@@ -41,10 +55,24 @@ data class PortalConfig(
     val codeRequired: Boolean,
     val accountsEnabled: Boolean,
     val selfRegistration: Boolean,
+    val applicationsEnabled: Boolean,
     val hasCustomSite: Boolean,
 )
 
-fun PortalSettings.toConfig() = PortalConfig(
+/** Standard look used when a custom site does not take the app's title/greeting/theme. */
+object PortalDefaults {
+    const val TITLE = "Willkommen im WLAN"
+    val COLOR = PortalColor.LILA
+}
+
+fun PortalSettings.toConfig(): PortalConfig {
+    val themed = mode != PortalMode.CUSTOM || customThemeEnabled
+    return toConfigRaw().let {
+        if (themed) it else it.copy(title = PortalDefaults.TITLE, greeting = "", color = PortalDefaults.COLOR)
+    }
+}
+
+private fun PortalSettings.toConfigRaw() = PortalConfig(
     mode = mode,
     title = title,
     greeting = greeting,
@@ -52,6 +80,7 @@ fun PortalSettings.toConfig() = PortalConfig(
     codeRequired = codeRequired && accessCode.isNotBlank(),
     accountsEnabled = accountsEnabled,
     selfRegistration = selfRegistration,
+    applicationsEnabled = applicationsEnabled,
     hasCustomSite = customSiteName != null,
 )
 
@@ -67,6 +96,8 @@ data class Device(
     val blocked: Boolean = false,
     val firstSeen: Long = 0L,
     val lastSeen: Long = 0L,
+    val dataLimitMb: Int = -1, // -1 = use global default, 0 = unlimited
+    val timeLimitMin: Int = -1,
 ) {
     val displayName: String get() = name?.takeIf { it.isNotBlank() } ?: "Unbekanntes Gerät"
 
@@ -82,6 +113,8 @@ data class Device(
         put("blocked", blocked)
         put("firstSeen", firstSeen)
         put("lastSeen", lastSeen)
+        put("dataLimitMb", dataLimitMb)
+        put("timeLimitMin", timeLimitMin)
     }
 
     companion object {
@@ -100,6 +133,8 @@ data class Device(
                 blocked = o.optBoolean("blocked"),
                 firstSeen = o.optLong("firstSeen"),
                 lastSeen = o.optLong("lastSeen"),
+                dataLimitMb = o.optInt("dataLimitMb", -1),
+                timeLimitMin = o.optInt("timeLimitMin", -1),
             )
         }
     }
@@ -118,7 +153,13 @@ data class Account(
     val createdAt: Long = 0L,
     val lastLogin: Long = 0L,
     val deviceMac: String? = null,
+    val blocked: Boolean = false,    // blacklist: no access for anyone using this username
+    val rejected: Boolean = false,   // application was declined
+    val dataLimitMb: Int = -1,
+    val timeLimitMin: Int = -1,
 ) {
+    val isApplication: Boolean get() = source == "application"
+    val pending: Boolean get() = !approved && !rejected
     val canLogin: Boolean get() = !username.isNullOrBlank() && !hash.isNullOrBlank()
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -133,6 +174,10 @@ data class Account(
         put("createdAt", createdAt)
         put("lastLogin", lastLogin)
         put("deviceMac", deviceMac ?: JSONObject.NULL)
+        put("blocked", blocked)
+        put("rejected", rejected)
+        put("dataLimitMb", dataLimitMb)
+        put("timeLimitMin", timeLimitMin)
     }
 
     companion object {
@@ -155,6 +200,10 @@ data class Account(
                 createdAt = o.optLong("createdAt"),
                 lastLogin = o.optLong("lastLogin"),
                 deviceMac = o.optStringOrNull("deviceMac"),
+                blocked = o.optBoolean("blocked"),
+                rejected = o.optBoolean("rejected"),
+                dataLimitMb = o.optInt("dataLimitMb", -1),
+                timeLimitMin = o.optInt("timeLimitMin", -1),
             )
         }
     }
@@ -202,4 +251,16 @@ object Policy {
     fun expiresAt(d: Device, s: PortalSettings): Long? =
         if (s.sessionTimeoutMin > 0 && d.authMethod != "manual" && d.authenticatedAt > 0)
             (d.authenticatedAt + s.sessionTimeoutMin * 60_000L) / 1000 else null
+}
+
+/** Accumulated usage of one subject ("mac:aa:bb:.." or "user:name") in the current period. */
+data class UsageRecord(val key: String, val periodStart: Long, val bytes: Long, val seconds: Long) {
+    fun toJson(): JSONObject = JSONObject().put("key", key).put("periodStart", periodStart).put("bytes", bytes).put("seconds", seconds)
+
+    companion object {
+        fun fromJson(o: JSONObject): UsageRecord? {
+            val k = o.optString("key")
+            return if (k.isEmpty()) null else UsageRecord(k, o.optLong("periodStart"), o.optLong("bytes"), o.optLong("seconds"))
+        }
+    }
 }

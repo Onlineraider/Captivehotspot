@@ -37,6 +37,13 @@ class SettingsRepository(context: Context) {
             customSiteName = prefs.getString("customSiteName", null),
             customSiteBytes = prefs.getLong("customSiteBytes", 0L),
             customSiteImportedAt = prefs.getLong("customSiteAt", 0L),
+            applicationsEnabled = prefs.getBoolean("applicationsEnabled", d.applicationsEnabled),
+            customThemeEnabled = prefs.getBoolean("customThemeEnabled", d.customThemeEnabled),
+            limitDataMb = prefs.getInt("limitDataMb", d.limitDataMb),
+            limitTimeMin = prefs.getInt("limitTimeMin", d.limitTimeMin),
+            limitPeriod = runCatching { LimitPeriod.valueOf(prefs.getString("limitPeriod", "")!!) }.getOrDefault(d.limitPeriod),
+            limitCustomHours = prefs.getInt("limitCustomHours", d.limitCustomHours),
+            limitBinding = runCatching { LimitBinding.valueOf(prefs.getString("limitBinding", "")!!) }.getOrDefault(d.limitBinding),
         )
     }
 
@@ -61,6 +68,13 @@ class SettingsRepository(context: Context) {
             .putString("customSiteName", s.customSiteName)
             .putLong("customSiteBytes", s.customSiteBytes)
             .putLong("customSiteAt", s.customSiteImportedAt)
+            .putBoolean("applicationsEnabled", s.applicationsEnabled)
+            .putBoolean("customThemeEnabled", s.customThemeEnabled)
+            .putInt("limitDataMb", s.limitDataMb)
+            .putInt("limitTimeMin", s.limitTimeMin)
+            .putString("limitPeriod", s.limitPeriod.name)
+            .putInt("limitCustomHours", s.limitCustomHours)
+            .putString("limitBinding", s.limitBinding.name)
             .apply()
     }
 
@@ -126,8 +140,24 @@ class AccountRepository(file: File, scope: CoroutineScope) {
     }
 
     fun setApproved(id: String, approved: Boolean) {
-        store.modify(id, null) { it.copy(approved = approved) }
+        store.modify(id, null) { it.copy(approved = approved, rejected = if (approved) false else it.rejected) }
     }
+
+    fun setRejected(id: String) {
+        store.modify(id, null) { it.copy(approved = false, rejected = true) }
+    }
+
+    fun setBlocked(id: String, blocked: Boolean) {
+        store.modify(id, null) { it.copy(blocked = blocked) }
+    }
+
+    fun setLimits(id: String, dataMb: Int, timeMin: Int) {
+        store.modify(id, null) { it.copy(dataLimitMb = dataMb, timeLimitMin = timeMin) }
+    }
+
+    /** Latest application filed from [mac]. */
+    fun applicationFor(mac: String): Account? =
+        store.snapshot().filter { it.isApplication && it.deviceMac == mac }.maxByOrNull { it.createdAt }
 
     fun touchLogin(id: String) {
         store.modify(id, null) { it.copy(lastLogin = System.currentTimeMillis()) }
@@ -169,4 +199,9 @@ object Passwords {
         val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         return Base64.encodeToString(key, Base64.NO_WRAP)
     }
+}
+
+class UsageRepository(file: File, scope: CoroutineScope) {
+    val store = JsonStore(file, scope, { it.key }, { it.toJson() }, { UsageRecord.fromJson(it) })
+    val records: StateFlow<List<UsageRecord>> = store.items
 }

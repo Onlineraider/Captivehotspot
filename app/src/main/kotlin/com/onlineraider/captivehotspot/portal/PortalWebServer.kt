@@ -55,8 +55,12 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             ClientInfo(remote, mac, false, ua)
         }
         if (!client.preview) g.auth.noteClient(client)
-        val device = client.mac?.let { g.devices.get(it) }
-        val authorized = !client.preview && g.auth.isAuthorized(device)
+        var device = client.mac?.let { g.devices.get(it) }
+        var authorized = !client.preview && g.auth.isAuthorized(device)
+        if (!authorized && !client.preview && client.mac != null && g.auth.grantApplication(client)) {
+            device = g.devices.get(client.mac)
+            authorized = g.auth.isAuthorized(device)
+        }
         if (authorized && client.mac != null) runBlocking { g.rules.allow(client.mac, client.ip) }
 
         if (path.startsWith("/api/")) return api(session, client, path, authorized)
@@ -73,6 +77,10 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
         val cfg = currentConfig(client)
         if (cfg.mode == PortalMode.CUSTOM && cfg.hasCustomSite && g.portalFiles.hasSite()) {
             val f = g.portalFiles.resolve(path) ?: return text(Status(404, "Not Found"), "text/plain", "Not found")
+            val ext = f.name.substringAfterLast('.', "").lowercase()
+            if ((ext == "html" || ext == "htm" || ext == "css") && f.length() < 2 * 1024 * 1024) {
+                return text(ok, mime(f.name), substitute(f, cfg))
+            }
             val resp = newFixedLengthResponse(ok, mime(f.name), FileInputStream(f), f.length())
             noStore(resp)
             return resp
@@ -91,6 +99,9 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             "/api/status" -> json(200, statusJson(client, authorized))
             "/api/login" -> postOnly(session) { p -> authJson(g.auth.login(client, p)) }
             "/api/register" -> postOnly(session) { p -> authJson(g.auth.register(client, p)) }
+            "/api/apply" -> postOnly(session) { p -> authJson(g.auth.apply(client, p)) }
+            "/api/usage" -> json(200, JSONObject().put("ok", true).put("usage", usageJson(client)))
+            "/api/theme.css" -> text(ok, "text/css; charset=utf-8", themeCss(client))
             "/api/logout" -> postOnly(session) { _ ->
                 if (!client.preview) g.auth.logout(client)
                 json(200, JSONObject().put("ok", true))
@@ -158,10 +169,51 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             put("greeting", cfg.greeting)
             put("accent", cfg.color.hex)
             put("methods", PortalPages.methodsJson(cfg))
+            put("application", g.auth.applicationState(client.mac))
+            put("usage", usageJson(client))
             put("timeoutMinutes", s.sessionTimeoutMin)
             val exp = if (authorized && dev != null) Policy.expiresAt(dev, s) else null
             put("expiresAt", exp ?: JSONObject.NULL)
         }
+    }
+
+    private fun usageJson(client: ClientInfo): JSONObject {
+        val dev = client.mac?.let { g.devices.get(it) }
+        val st = g.limits.statusFor(client.mac, dev?.authUser)
+        val end = g.limits.periodEndFor(st)
+        fun scopeJson(sc: com.onlineraider.captivehotspot.data.LimitManager.Scope) = JSONObject().apply {
+            put("scope", sc.kind)
+            put("data", if (sc.dataLimit > 0) JSONObject().put("limitBytes", sc.dataLimit).put("usedBytes", sc.dataUsed).put("remainingBytes", maxOf(0L, sc.dataLimit - sc.dataUsed)) else JSONObject.NULL)
+            put("time", if (sc.timeLimit > 0) JSONObject().put("limitSeconds", sc.timeLimit).put("usedSeconds", sc.timeUsed).put("remainingSeconds", maxOf(0L, sc.timeLimit - sc.timeUsed)) else JSONObject.NULL)
+        }
+        return JSONObject().apply {
+            put("enabled", st.enabled)
+            put("exceeded", st.exceeded)
+            put("reason", st.reason ?: JSONObject.NULL)
+            put("period", st.period.name.lowercase())
+            put("binding", st.binding.name.lowercase())
+            put("resetsAt", if (end != null && st.period != com.onlineraider.captivehotspot.data.LimitPeriod.TOTAL) end / 1000 else JSONObject.NULL)
+            val d = st.data
+            val t = st.time
+            put("data", if (d != null) JSONObject().put("limitBytes", d.dataLimit).put("usedBytes", d.dataUsed).put("remainingBytes", maxOf(0L, d.dataLimit - d.dataUsed)) else JSONObject.NULL)
+            put("time", if (t != null) JSONObject().put("limitSeconds", t.timeLimit).put("usedSeconds", t.timeUsed).put("remainingSeconds", maxOf(0L, t.timeLimit - t.timeUsed)) else JSONObject.NULL)
+            put("scopes", org.json.JSONArray().also { arr -> st.scopes.forEach { arr.put(scopeJson(it)) } })
+        }
+    }
+
+    private fun themeCss(client: ClientInfo): String {
+        val cfg = currentConfig(client)
+        val title = cfg.title.ifBlank { "" }.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ")
+        return ":root{--portal-accent:${cfg.color.hex};--portal-title:\"$title\";}\n"
+    }
+
+    /** Fills {{title}}, {{greeting}} and {{accent}} in HTML/CSS of the custom site. */
+    private fun substitute(f: java.io.File, cfg: PortalConfig): String {
+        val raw = f.readText(Charsets.UTF_8)
+        return raw
+            .replace("{{title}}", PortalPages.esc(cfg.title.ifBlank { com.onlineraider.captivehotspot.data.PortalDefaults.TITLE }))
+            .replace("{{greeting}}", PortalPages.esc(cfg.greeting))
+            .replace("{{accent}}", cfg.color.hex)
     }
 
     /** RFC 8908 Captive Portal API (also usable if DHCP option 114 is configured by the user). */

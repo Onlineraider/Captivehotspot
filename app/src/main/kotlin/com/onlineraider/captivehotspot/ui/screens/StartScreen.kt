@@ -44,18 +44,13 @@ import com.onlineraider.captivehotspot.ui.components.deviceIcon
 import com.onlineraider.captivehotspot.ui.components.pressScale
 import com.onlineraider.captivehotspot.ui.components.stackedShape
 
-fun deviceStatus(d: Device, settings: com.onlineraider.captivehotspot.data.PortalSettings): String = when {
-    d.blocked -> "Gesperrt"
-    Policy.isActive(d, settings) -> "Authentifiziert"
-    else -> "Wartet auf Login"
-}
-
 @Composable
 fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Unit, modifier: Modifier = Modifier) {
     val portal by vm.portal.collectAsStateWithLifecycle()
     val polled by vm.polledHotspot.collectAsStateWithLifecycle()
     val devices by vm.devices.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val usage by vm.usageRecords.collectAsStateWithLifecycle()
 
     val hotspot = if (portal.running) portal.hotspot else polled
     val present = devices.filter { it.mac in portal.presentMacs }
@@ -131,7 +126,7 @@ fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Uni
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 recent.forEachIndexed { i, d ->
-                    val status = deviceStatus(d, settings)
+                    val status = vm.deviceStatus(d).also { usage.size }
                     ListRow(
                         headline = d.displayName,
                         supporting = "${d.mac} · $status",
@@ -142,7 +137,7 @@ fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Uni
                             Icon(
                                 when (status) {
                                     "Authentifiziert" -> Icons.Rounded.CheckCircle
-                                    "Gesperrt" -> Icons.Rounded.Block
+                                    "Gesperrt", "Benutzer gesperrt", "Limit erreicht" -> Icons.Rounded.Block
                                     else -> Icons.Rounded.Lock
                                 },
                                 null,

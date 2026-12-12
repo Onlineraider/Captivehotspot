@@ -22,6 +22,7 @@ object PortalPages {
         put("code", cfg.codeRequired)
         put("account", cfg.accountsEnabled)
         put("register", cfg.selfRegistration)
+        put("apply", cfg.applicationsEnabled)
     }
 
     fun defaultPage(cfg: PortalConfig): String {
@@ -68,6 +69,12 @@ button.link{background:none;color:var(--accent);height:44px;margin-top:8px}
 .err{color:var(--err);min-height:20px;text-align:center;margin:12px 0 0;font-size:14px}
 .badge{background:var(--accent);color:#fff;border-radius:8px;padding:4px 10px;font-size:12px;display:inline-block;margin-bottom:12px}
 .ok{text-align:center}.ok .tick{font-size:56px;color:var(--accent)}
+textarea{width:100%;min-height:84px;border:1px solid var(--border);border-radius:14px;padding:12px 16px;font-size:16px;background:transparent;color:var(--text);margin-bottom:14px;font-family:inherit}
+textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.note{background:var(--bg);border-radius:14px;padding:12px 16px;margin:12px 0 0;font-size:14px;color:var(--muted);text-align:center}
+.usage{text-align:left;margin-top:20px}.usage .row{margin-bottom:12px;font-size:14px}
+.bar{height:8px;border-radius:4px;background:var(--border);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--accent)}
+.usage small{color:var(--muted)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -87,6 +94,16 @@ button.link{background:none;color:var(--accent);height:44px;margin-top:8px}
   <button id="go" type="submit">Verbinden</button>
 </form>
 <button class="link" id="toReg" type="button" hidden>Neu hier? Registrieren</button>
+<button class="link" id="toApply" type="button" hidden>Zugang beantragen</button>
+
+<form id="applyForm" hidden autocomplete="off">
+  <label for="aName" id="lblAName">Name</label><input id="aName" autocomplete="name">
+  <label for="aMail" id="lblAMail">E-Mail (optional)</label><input id="aMail" type="email" autocomplete="email">
+  <label for="aMsg" id="lblAMsg">Nachricht (optional)</label><textarea id="aMsg"></textarea>
+  <button id="applyGo" type="submit">Antrag senden</button>
+  <button class="link" id="applyBack" type="button">Zurück</button>
+</form>
+<div class="note" id="pendingNote" hidden></div>
 
 <form id="regForm" hidden autocomplete="off">
   <label for="rUser" id="lblRUser">Benutzername</label><input id="rUser" autocapitalize="off" autocomplete="username">
@@ -97,32 +114,58 @@ button.link{background:none;color:var(--accent);height:44px;margin-top:8px}
 </form>
 
 <p class="err" id="err" role="alert"></p>
-<div class="ok" id="ok" hidden><div class="tick">&#10003;</div><h1 id="okTitle">Du bist verbunden</h1><p class="greet" id="okText">Du kannst dieses Fenster schließen und das Internet nutzen.</p></div>
+<div class="ok" id="ok" hidden><div class="tick">&#10003;</div><h1 id="okTitle">Du bist verbunden</h1><p class="greet" id="okText">Du kannst dieses Fenster schließen und das Internet nutzen.</p><div class="usage" id="usage" hidden></div></div>
 </main>
 <script>
 var CFG = %%CFG%%;
 var L = (navigator.language || 'de').toLowerCase().indexOf('de') === 0 ? 'de' : 'en';
 var T = {
   de:{connect:'Verbinden',code:'Zugangscode',user:'Benutzername',pass:'Passwort',mail:'E-Mail (optional)',reg:'Registrieren',toReg:'Neu hier? Registrieren',back:'Zurück zur Anmeldung',ok:'Du bist verbunden',okText:'Du kannst dieses Fenster schließen und das Internet nutzen.',
-      pending:'Registrierung gespeichert. Ein Administrator muss dein Konto noch freigeben.',net:'Netzwerkfehler. Bitte erneut versuchen.',preview:'Vorschau'},
+      pending:'Registrierung gespeichert. Ein Administrator muss dein Konto noch freigeben.',net:'Netzwerkfehler. Bitte erneut versuchen.',preview:'Vorschau',
+      toApply:'Zugang beantragen',name:'Name',msg:'Nachricht (optional)',send:'Antrag senden',applyBack:'Zurück',applied:'Antrag gesendet. Sobald ein Administrator ihn annimmt, bist du automatisch verbunden.',
+      appPending:'Dein Antrag wird geprüft. Diese Seite aktualisiert sich automatisch.',appRejected:'Dein Antrag wurde abgelehnt.',dataLbl:'Datenvolumen',timeLbl:'Zeit',left:'übrig',resets:'Zurückgesetzt am',limitHit:'Limit erreicht'},
   en:{connect:'Connect',code:'Access code',user:'Username',pass:'Password',mail:'Email (optional)',reg:'Register',toReg:'New here? Register',back:'Back to sign in',ok:'You are connected',okText:'You can close this window and use the internet.',
-      pending:'Registration saved. An administrator still has to approve your account.',net:'Network error. Please try again.',preview:'Preview'}
+      pending:'Registration saved. An administrator still has to approve your account.',net:'Network error. Please try again.',preview:'Preview',
+      toApply:'Request access',name:'Name',msg:'Message (optional)',send:'Send request',applyBack:'Back',applied:'Request sent. You will be connected automatically once an administrator accepts it.',
+      appPending:'Your request is being reviewed. This page updates automatically.',appRejected:'Your request was declined.',dataLbl:'Data',timeLbl:'Time',left:'left',resets:'Resets on',limitHit:'Limit reached'}
 }[L];
 function byId(i){return document.getElementById(i);}
 function show(el,v){el.hidden=!v;}
 byId('lblCode').textContent=T.code;byId('lblUser').textContent=T.user;byId('lblPass').textContent=T.pass;
 byId('lblRUser').textContent=T.user;byId('lblRPass').textContent=T.pass;byId('lblRMail').textContent=T.mail;
 byId('go').textContent=T.connect;byId('regGo').textContent=T.reg;byId('toReg').textContent=T.toReg;byId('toLogin').textContent=T.back;
+byId('lblAName').textContent=T.name;byId('lblAMail').textContent=T.mail;byId('lblAMsg').textContent=T.msg;byId('applyGo').textContent=T.send;byId('applyBack').textContent=T.applyBack;byId('toApply').textContent=T.toApply;
 byId('okTitle').textContent=T.ok;byId('okText').textContent=T.okText;byId('previewBadge').textContent=T.preview;
 var M = CFG.methods;
 if(!CFG.greeting){ if(L==='de'){ byId('greet').textContent = M.open ? 'Tippe auf „Verbinden“, um das WLAN zu nutzen.' : 'Bitte melde dich an, um das Internet zu nutzen.'; } else { byId('greet').textContent = M.open ? 'Tap “Connect” to use the Wi-Fi.' : 'Please sign in to use the internet.'; } }
-show(byId('codeBox'), M.code); show(byId('userBox'), M.account); show(byId('toReg'), M.register);
+show(byId('codeBox'), M.code); show(byId('userBox'), M.account); show(byId('toReg'), M.register); show(byId('toApply'), M.apply);
 function api(path, body){
   return fetch(path,{method: body?'POST':'GET',headers:{'Content-Type':'application/json'},body: body?JSON.stringify(body):undefined,cache:'no-store'})
     .then(function(r){return r.json();});
 }
-function done(){ show(byId('loginForm'),false); show(byId('regForm'),false); show(byId('toReg'),false); show(byId('greet'),false); byId('err').textContent=''; show(byId('ok'),true); }
-api('/api/status').then(function(s){ if(s.preview) show(byId('previewBadge'),true); if(s.authenticated && !s.preview) done(); }).catch(function(){});
+var isDone=false;
+function done(){ isDone=true; show(byId('loginForm'),false); show(byId('regForm'),false); show(byId('applyForm'),false); show(byId('toReg'),false); show(byId('toApply'),false); show(byId('pendingNote'),false); show(byId('greet'),false); byId('err').textContent=''; show(byId('ok'),true); refreshUsage(); }
+function fmtBytes(b){ var u=['B','KB','MB','GB','TB'],i=0; while(b>=1024&&i<4){b=b/1024;i++;} return (i?b.toFixed(1):String(b))+' '+u[i]; }
+function fmtTime(s){ var h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return h? h+' h '+m+' min' : m+' min'; }
+function bar(label,used,limit,txt){ var pct=Math.min(100,Math.round(used*100/limit)); return '<div class="row"><b>'+label+'</b>: '+txt+'<div class="bar"><i style="width:'+pct+'%"></i></div></div>'; }
+function renderUsage(u){
+  var el=byId('usage'); if(!u||!u.enabled||(!u.data&&!u.time)){ show(el,false); return; }
+  var h='';
+  if(u.data){ h+=bar(T.dataLbl,u.data.usedBytes,u.data.limitBytes,fmtBytes(u.data.remainingBytes)+' '+T.left+' / '+fmtBytes(u.data.limitBytes)); }
+  if(u.time){ h+=bar(T.timeLbl,u.time.usedSeconds,u.time.limitSeconds,fmtTime(u.time.remainingSeconds)+' '+T.left+' / '+fmtTime(u.time.limitSeconds)); }
+  if(u.resetsAt){ h+='<small>'+T.resets+' '+new Date(u.resetsAt*1000).toLocaleString()+'</small>'; }
+  el.innerHTML=h; show(el,true);
+}
+function refreshUsage(){ api('/api/usage').then(function(r){ renderUsage(r.usage); }).catch(function(){}); }
+setInterval(function(){ if(isDone) refreshUsage(); },15000);
+var pollTimer=null;
+function applyState(s){
+  if(s.application==='pending'){ byId('pendingNote').textContent=T.appPending; show(byId('pendingNote'),true); show(byId('toApply'),false);
+    if(!pollTimer){ pollTimer=setInterval(function(){ api('/api/status').then(function(r){ if(r.authenticated){ clearInterval(pollTimer); done(); } else if(r.application!=='pending'){ clearInterval(pollTimer); pollTimer=null; applyState(r); } }).catch(function(){}); },4000); } }
+  else if(s.application==='rejected'){ byId('pendingNote').textContent=T.appRejected; show(byId('pendingNote'),true); show(byId('toApply'),false); }
+  else { show(byId('pendingNote'),false); }
+}
+api('/api/status').then(function(s){ if(s.preview) show(byId('previewBadge'),true); if(s.authenticated && !s.preview){ done(); } else { applyState(s); if(s.usage && s.usage.exceeded && !s.preview){ byId('err').textContent=(s.usage.reason||T.limitHit); } } }).catch(function(){});
 byId('loginForm').addEventListener('submit',function(e){
   e.preventDefault(); byId('err').textContent=''; byId('go').disabled=true;
   var b={}; if(M.code) b.code=byId('code').value.trim(); if(M.account){ b.username=byId('user').value.trim(); b.password=byId('pass').value; }
@@ -139,6 +182,16 @@ byId('regForm').addEventListener('submit',function(e){
       else if(r.ok){ byId('err').textContent=T.pending; }
       else { byId('err').textContent=r.message||'Error'; } })
    .catch(function(){ byId('regGo').disabled=false; byId('err').textContent=T.net; });
+});
+byId('toApply').addEventListener('click',function(){ show(byId('loginForm'),false); show(byId('toReg'),false); show(byId('toApply'),false); show(byId('applyForm'),true); byId('err').textContent=''; });
+byId('applyBack').addEventListener('click',function(){ show(byId('applyForm'),false); show(byId('loginForm'),true); show(byId('toReg'),M.register); show(byId('toApply'),M.apply); byId('err').textContent=''; });
+byId('applyForm').addEventListener('submit',function(e){
+  e.preventDefault(); byId('err').textContent=''; byId('applyGo').disabled=true;
+  var b={name:byId('aName').value.trim()}; var m=byId('aMail').value.trim(); if(m) b.email=m; var t=byId('aMsg').value.trim(); if(t) b.message=t;
+  api('/api/apply',b).then(function(r){ byId('applyGo').disabled=false;
+      if(r.ok){ show(byId('applyForm'),false); show(byId('loginForm'),false); byId('pendingNote').textContent=T.applied; show(byId('pendingNote'),true); applyState({application:'pending'}); }
+      else { byId('err').textContent=r.message||'Error'; } })
+   .catch(function(){ byId('applyGo').disabled=false; byId('err').textContent=T.net; });
 });
 </script>
 </body>

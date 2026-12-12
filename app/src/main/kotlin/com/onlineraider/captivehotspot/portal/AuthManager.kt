@@ -3,7 +3,6 @@ package com.onlineraider.captivehotspot.portal
 import com.onlineraider.captivehotspot.AppGraph
 import com.onlineraider.captivehotspot.data.Device
 import com.onlineraider.captivehotspot.data.DeviceType
-import com.onlineraider.captivehotspot.data.Policy
 import com.onlineraider.captivehotspot.data.toConfig
 import kotlinx.coroutines.runBlocking
 import java.security.MessageDigest
@@ -65,12 +64,19 @@ class AuthManager(private val g: AppGraph) {
                 method = "code"
             } else if (cfg.accountsEnabled && user.isNotEmpty() && pass.isNotEmpty()) {
                 val acc = g.accounts.verify(user, pass)
-                if (acc != null && acc.approved) {
+                if (acc != null) {
+                    if (acc.blocked) return fail("blocked", "Dieser Benutzer wurde gesperrt.", 403)
+                    if (acc.rejected) return fail("rejected", "Dein Antrag wurde abgelehnt.", 403)
+                    if (!acc.approved) {
+                        return fail(
+                            "not_approved",
+                            if (acc.isApplication) "Dein Antrag wurde noch nicht angenommen." else "Dein Konto wurde noch nicht freigegeben.",
+                            403,
+                        )
+                    }
                     method = "account"
                     who = acc.username
                     if (!client.preview) g.accounts.touchLogin(acc.id)
-                } else if (acc != null) {
-                    return fail("not_approved", "Dein Konto wurde noch nicht freigegeben.", 403)
                 }
             }
         }
@@ -84,8 +90,93 @@ class AuthManager(private val g: AppGraph) {
             return fail("invalid_credentials", msg, 401)
         }
         attempts.remove(key)
+        limitError(client, who)?.let { return it }
         if (!client.preview) authenticate(client, method, who)
         return AuthResult(true, authenticated = !client.preview)
+    }
+
+    /** Fails with `limit_reached` if the device or username has used up its data/time budget. */
+    private fun limitError(client: ClientInfo, user: String?): AuthResult? {
+        if (client.preview) return null
+        val st = g.limits.statusFor(client.mac, user)
+        if (!st.exceeded) return null
+        val end = g.limits.periodEndFor(st)
+        val until = end?.let { " Zurückgesetzt am " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(it)) + "." } ?: ""
+        return fail("limit_reached", "${st.reason}.$until", 403)
+    }
+
+    /**
+     * Application form (Antrag): always reviewed by the admin, even if open registration is off.
+     * The record is stored as a pending account; once accepted in the app the applying device is
+     * logged in automatically (and username/password, if given, work for login).
+     */
+    fun apply(client: ClientInfo, p: Map<String, String>): AuthResult {
+        val s = g.settings.value
+        val cfg = (if (client.preview) g.previewConfig else null) ?: s.toConfig()
+        if (!cfg.applicationsEnabled) return fail("applications_disabled", "Anträge sind nicht aktiviert.", 403)
+        if (!client.preview) {
+            if (client.mac == null) return fail("unknown_device", "Gerät konnte nicht erkannt werden.", 400)
+            if (g.devices.get(client.mac)?.blocked == true) return fail("blocked", "Dieses Gerät wurde gesperrt.", 403)
+            val existing = g.accounts.applicationFor(client.mac)
+            if (existing != null && existing.pending) return fail("already_pending", "Dein Antrag wird bereits geprüft.", 409)
+            if (existing != null && existing.approved) return fail("already_approved", "Dein Antrag wurde bereits angenommen.", 409)
+        }
+        val key = (client.mac ?: client.ip) + "#apply"
+        val now = System.currentTimeMillis()
+        locked(key, now)?.let { return AuthResult(false, "rate_limited", "Zu viele Versuche. Bitte in $it s erneut versuchen.", 429, retryAfterSec = it) }
+        registerFailure(key, now)
+
+        val username = p["username"]?.trim()?.takeIf { it.isNotEmpty() }
+        val password = p["password"]?.takeIf { it.isNotEmpty() }
+        if (username != null && (username.length !in 3..64 || username.any { it.isISOControl() })) {
+            return fail("bad_username", "Der Benutzername muss 3–64 Zeichen lang sein.", 400)
+        }
+        if (password != null) {
+            if (username == null) return fail("bad_request", "Für ein Passwort wird ein Benutzername benötigt.", 400)
+            if (password.length !in 6..128) return fail("bad_password", "Das Passwort muss 6–128 Zeichen lang sein.", 400)
+        }
+        val fields = collectFields(p)
+        if (username == null && fields.isEmpty()) return fail("bad_request", "Bitte Daten angeben.", 400)
+        if (username != null && g.accounts.usernameTaken(username)) {
+            return fail("username_taken", "Dieser Benutzername ist bereits vergeben.", 409)
+        }
+        if (client.preview) return AuthResult(true, approved = false, authenticated = false, message = "Vorschau: nichts gespeichert.")
+        g.accounts.create(username, password, fields, "application", approved = false, deviceMac = client.mac)
+        return AuthResult(true, approved = false, authenticated = false)
+    }
+
+    /** "none" | "pending" | "approved" | "rejected" for the applying device. */
+    fun applicationState(mac: String?): String {
+        val a = mac?.let { g.accounts.applicationFor(it) } ?: return "none"
+        return when {
+            a.rejected -> "rejected"
+            a.approved -> "approved"
+            else -> "pending"
+        }
+    }
+
+    /** An accepted application logs the applying device in; returns true if access was granted. */
+    fun grantApplication(client: ClientInfo): Boolean {
+        val mac = client.mac ?: return false
+        val a = g.accounts.applicationFor(mac) ?: return false
+        if (!a.approved || a.blocked) return false
+        val dev = g.devices.get(mac)
+        if (dev?.blocked == true) return false
+        if (limitError(client, a.username) != null) return false
+        authenticate(client, "application", a.username)
+        return true
+    }
+
+    private fun collectFields(p: Map<String, String>): LinkedHashMap<String, String> {
+        val fields = LinkedHashMap<String, String>()
+        for ((k, v) in p) {
+            if (k in reserved || !keyRe.matches(k)) continue
+            val value = v.trim()
+            if (value.isEmpty()) continue
+            if (fields.size >= 16) break
+            fields[k] = value.take(256)
+        }
+        return fields
     }
 
     fun register(client: ClientInfo, p: Map<String, String>): AuthResult {
@@ -110,14 +201,7 @@ class AuthManager(private val g: AppGraph) {
             if (username == null) return fail("bad_request", "Für ein Passwort wird ein Benutzername benötigt.", 400)
             if (password.length !in 6..128) return fail("bad_password", "Das Passwort muss 6–128 Zeichen lang sein.", 400)
         }
-        val fields = LinkedHashMap<String, String>()
-        for ((k, v) in p) {
-            if (k in reserved || !keyRe.matches(k)) continue
-            val value = v.trim()
-            if (value.isEmpty()) continue
-            if (fields.size >= 16) break
-            fields[k] = value.take(256)
-        }
+        val fields = collectFields(p)
         if (username == null && fields.isEmpty()) return fail("bad_request", "Bitte Daten angeben.", 400)
         if (username != null && g.accounts.usernameTaken(username)) {
             return fail("username_taken", "Dieser Benutzername ist bereits vergeben.", 409)
@@ -125,7 +209,10 @@ class AuthManager(private val g: AppGraph) {
         val approved = s.autoApproveRegistrations
         if (client.preview) return AuthResult(true, approved = approved, authenticated = false, message = "Vorschau: nichts gespeichert.")
         g.accounts.create(username, password, fields, "portal", approved, client.mac)
-        if (approved) authenticate(client, "register", username)
+        if (approved) {
+            limitError(client, username)?.let { return AuthResult(true, approved = true, authenticated = false, message = it.message) }
+            authenticate(client, "register", username)
+        }
         return AuthResult(true, approved = approved, authenticated = approved)
     }
 
@@ -173,7 +260,7 @@ class AuthManager(private val g: AppGraph) {
         }
     }
 
-    fun isAuthorized(d: Device?): Boolean = d != null && Policy.isActive(d, g.settings.value)
+    fun isAuthorized(d: Device?): Boolean = g.canAccess(d)
 
     private fun fail(error: String, message: String, status: Int) = AuthResult(false, error, message, status)
 

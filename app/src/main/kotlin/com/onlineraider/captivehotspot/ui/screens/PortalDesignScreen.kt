@@ -81,13 +81,11 @@ fun PortalDesignScreen(vm: AppViewModel, onPreview: (DesignDraft) -> Unit, modif
     var title by rememberSaveable { mutableStateOf(settings.title) }
     var greeting by rememberSaveable { mutableStateOf(settings.greeting) }
     var color by rememberSaveable { mutableStateOf(settings.color) }
-    var codeRequired by rememberSaveable { mutableStateOf(settings.codeRequired) }
-    var code by rememberSaveable { mutableStateOf(settings.accessCode) }
-    var codeError by rememberSaveable { mutableStateOf(false) }
+    var customTheme by rememberSaveable { mutableStateOf(settings.customThemeEnabled) }
     var modeMenu by remember { mutableStateOf(false) }
     var splitMenu by remember { mutableStateOf(false) }
 
-    fun draft() = DesignDraft(mode, title, greeting, color, codeRequired, code)
+    fun draft() = DesignDraft(mode, title, greeting, color, customTheme)
 
     val pickAny = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importSite) }
 
@@ -112,42 +110,7 @@ fun PortalDesignScreen(vm: AppViewModel, onPreview: (DesignDraft) -> Unit, modif
             }
         }
 
-        if (mode == PortalMode.DEFAULT) {
-            OutlinedTextField(
-                value = title, onValueChange = { title = it }, label = { Text("Portal-Titel") },
-                supportingText = { Text("z. B. „Willkommen im Café-WLAN“") },
-                singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = greeting, onValueChange = { greeting = it }, label = { Text("Begrüßungstext") },
-                supportingText = { Text("Wird auf der Portal-Seite angezeigt") },
-                minLines = 1, maxLines = 4, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-            )
-            val colors = PortalColor.entries
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-            ) {
-                colors.forEachIndexed { i, c ->
-                    val shape = RoundedCornerShape(
-                        topStart = if (i == 0) 8.dp else 4.dp, bottomStart = if (i == 0) 8.dp else 4.dp,
-                        topEnd = if (i == colors.lastIndex) 8.dp else 4.dp, bottomEnd = if (i == colors.lastIndex) 8.dp else 4.dp,
-                    )
-                    FilterChip(
-                        selected = color == c,
-                        onClick = { color = c },
-                        label = { Text(c.label) },
-                        leadingIcon = if (color == c) { { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
-                        shape = shape,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                    )
-                }
-            }
-        } else {
+        if (mode == PortalMode.CUSTOM) {
             // Custom website: pick an HTML file or a ZIP.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Box {
@@ -230,20 +193,55 @@ fun PortalDesignScreen(vm: AppViewModel, onPreview: (DesignDraft) -> Unit, modif
                 "Deine Seite meldet Clients über /api/login, /api/register und /api/status an (siehe docs/AUTHENTICATION.md).",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Titel, Text & Theme für die Website", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "An: Deine Seite erhält Titel, Begrüßung und Farbe (/api/status, /api/theme.css, {{title}}). Aus: sie bekommt Standard-Titel und -Design.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = customTheme, onCheckedChange = { customTheme = it })
+            }
+        }
+        if (mode == PortalMode.DEFAULT || customTheme) {
+            OutlinedTextField(
+                value = title, onValueChange = { title = it }, label = { Text("Portal-Titel") },
+                supportingText = { Text("z. B. „Willkommen im Café-WLAN“") },
+                singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = greeting, onValueChange = { greeting = it }, label = { Text("Begrüßungstext") },
+                supportingText = { Text("Wird auf der Portal-Seite angezeigt") },
+                minLines = 1, maxLines = 4, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+            )
+            val colors = PortalColor.entries
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+            ) {
+                colors.forEachIndexed { i, c ->
+                    val shape = RoundedCornerShape(
+                        topStart = if (i == 0) 8.dp else 4.dp, bottomStart = if (i == 0) 8.dp else 4.dp,
+                        topEnd = if (i == colors.lastIndex) 8.dp else 4.dp, bottomEnd = if (i == colors.lastIndex) 8.dp else 4.dp,
+                    )
+                    FilterChip(
+                        selected = color == c,
+                        onClick = { color = c },
+                        label = { Text(c.label) },
+                        leadingIcon = if (color == c) { { Icon(Icons.Rounded.Check, null, Modifier.size(FilterChipDefaults.IconSize)) } } else null,
+                        shape = shape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
+                    )
+                }
+            }
         }
 
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Zugangscode erforderlich", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(checked = codeRequired, onCheckedChange = { codeRequired = it; if (!it) codeError = false })
-        }
-        OutlinedTextField(
-            value = code, onValueChange = { code = it; codeError = false }, label = { Text("Zugangscode") },
-            enabled = codeRequired, isError = codeError, singleLine = true,
-            supportingText = { Text(if (codeError) "Mindestens 4 Zeichen erforderlich" else "Wird Clients vor dem Login abgefragt") },
-            shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-        )
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             OutlinedButton(
@@ -252,10 +250,7 @@ fun PortalDesignScreen(vm: AppViewModel, onPreview: (DesignDraft) -> Unit, modif
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp),
             ) { Text("Vorschau") }
             Button(
-                onClick = {
-                    val err = vm.saveDesign(draft())
-                    codeError = err == "code"
-                },
+                onClick = { vm.saveDesign(draft()) },
                 shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp),
                 modifier = Modifier.weight(1f).heightIn(min = 56.dp),
             ) { Text("Speichern") }

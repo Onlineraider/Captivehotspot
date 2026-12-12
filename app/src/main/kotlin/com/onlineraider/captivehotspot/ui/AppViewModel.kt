@@ -35,8 +35,7 @@ data class DesignDraft(
     val title: String,
     val greeting: String,
     val color: PortalColor,
-    val codeRequired: Boolean,
-    val code: String,
+    val customTheme: Boolean,
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -126,7 +125,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Validates and stores the design; returns an error message for the UI, or null on success. */
     fun saveDesign(d: DesignDraft): String? {
-        if (d.codeRequired && d.code.trim().length < 4) return "code"
         if (d.mode == PortalMode.CUSTOM && g.settings.value.customSiteName == null) {
             say("Bitte zuerst eine HTML-Datei oder ein ZIP auswählen.")
             return "site"
@@ -134,7 +132,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         g.settings.update {
             copy(
                 mode = d.mode, title = d.title.trim(), greeting = d.greeting.trim(), color = d.color,
-                codeRequired = d.codeRequired, accessCode = d.code.trim(),
+                customThemeEnabled = d.customTheme,
             )
         }
         say("Portal-Design gespeichert.")
@@ -165,16 +163,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startPreview(d: DesignDraft): String? {
         val s = g.settings.value
-        g.previewConfig = PortalConfig(
-            mode = d.mode,
-            title = d.title.trim(),
-            greeting = d.greeting.trim(),
-            color = d.color,
-            codeRequired = d.codeRequired && d.code.isNotBlank(),
-            accountsEnabled = s.accountsEnabled,
-            selfRegistration = s.selfRegistration,
-            hasCustomSite = s.customSiteName != null,
-        )
+        g.previewConfig = s.copy(mode = d.mode, title = d.title.trim(), greeting = d.greeting.trim(), color = d.color, customThemeEnabled = d.customTheme).toConfig()
         return g.host.acquireWeb()
     }
 
@@ -214,6 +203,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setAccountApproved(id: String, approved: Boolean) = g.accounts.setApproved(id, approved)
+    fun rejectApplication(id: String) { g.accounts.setRejected(id); say("Antrag abgelehnt.") }
+    fun setAccountBlocked(id: String, blocked: Boolean) {
+        g.accounts.setBlocked(id, blocked)
+        // devices logged in with this username lose access on the next sync
+        viewModelScope.launch(Dispatchers.IO) {
+            val name = g.accounts.get(id)?.username ?: return@launch
+            g.devices.all().filter { it.authUser.equals(name, true) }.forEach { PortalController.syncDevice(it.mac) }
+        }
+    }
+    fun setAccountLimits(id: String, dataMb: Int, timeMin: Int) = g.accounts.setLimits(id, dataMb, timeMin)
+
+    // ------------------------------------------------------------ access code, applications, limits, theme
+
+    /** Saves the access code switch + code. Returns false if the code is too short. */
+    fun saveAccessCode(enabled: Boolean, code: String): Boolean {
+        if (enabled && code.trim().length < 4) return false
+        g.settings.update { copy(codeRequired = enabled, accessCode = code.trim()) }
+        say("Zugangscode gespeichert.")
+        return true
+    }
+
+    fun setApplicationsEnabled(v: Boolean) = g.settings.update { copy(applicationsEnabled = v) }
+
+    fun saveLimits(dataMb: Int, timeMin: Int, period: com.onlineraider.captivehotspot.data.LimitPeriod, customHours: Int, binding: com.onlineraider.captivehotspot.data.LimitBinding) {
+        g.settings.update {
+            copy(limitDataMb = dataMb, limitTimeMin = timeMin, limitPeriod = period, limitCustomHours = customHours.coerceAtLeast(1), limitBinding = binding)
+        }
+        say("Limits gespeichert.")
+    }
+
+    val usageRecords = g.limits.records
+
+    fun deviceStatus(d: com.onlineraider.captivehotspot.data.Device): String {
+        val now = System.currentTimeMillis()
+        val active = com.onlineraider.captivehotspot.data.Policy.isActive(d, g.settings.value, now)
+        return when {
+            d.blocked -> "Gesperrt"
+            active && g.accountBlocked(d) -> "Benutzer gesperrt"
+            active && g.limits.exceeded(d, now) -> "Limit erreicht"
+            active -> "Authentifiziert"
+            else -> "Wartet auf Login"
+        }
+    }
+    fun limitStatus(d: com.onlineraider.captivehotspot.data.Device) = g.limits.status(d)
+    fun userLimitStatus(name: String) = g.limits.userStatus(name)
+    fun periodEndFor(st: com.onlineraider.captivehotspot.data.LimitManager.Status) = g.limits.periodEndFor(st)
+    fun resetUsage(kind: String, name: String) { g.limits.reset(kind, name); say("Nutzung zurückgesetzt.") }
+    fun resetAllUsage() { g.limits.resetAll(); say("Alle Zähler zurückgesetzt.") }
+
+    fun setDeviceLimits(mac: String, dataMb: Int, timeMin: Int) {
+        g.devices.update(mac) { it.copy(dataLimitMb = dataMb, timeLimitMin = timeMin) }
+    }
     fun deleteAccount(id: String) {
         g.accounts.remove(id)
         say("Eintrag gelöscht.")

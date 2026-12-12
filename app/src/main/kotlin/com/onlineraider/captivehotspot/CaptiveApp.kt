@@ -3,7 +3,10 @@ package com.onlineraider.captivehotspot
 import android.app.Application
 import com.onlineraider.captivehotspot.data.AccountRepository
 import com.onlineraider.captivehotspot.data.DeviceRepository
+import com.onlineraider.captivehotspot.data.Device
 import com.onlineraider.captivehotspot.data.Hotspot
+import com.onlineraider.captivehotspot.data.LimitManager
+import com.onlineraider.captivehotspot.data.Policy
 import com.onlineraider.captivehotspot.data.PortalConfig
 import com.onlineraider.captivehotspot.data.PortalFiles
 import com.onlineraider.captivehotspot.data.SettingsRepository
@@ -41,6 +44,7 @@ class AppGraph(val app: Application) {
     val accounts = AccountRepository(File(app.filesDir, "accounts.json"), scope)
     val portalFiles = PortalFiles(app)
     val rules = NetworkRuleManager()
+    val limits = LimitManager(this)
     val auth = AuthManager(this)
     val host = PortalServerHost(this)
     val state = MutableStateFlow(PortalState())
@@ -48,6 +52,17 @@ class AppGraph(val app: Application) {
     @Volatile var hotspot: Hotspot? = null
     @Volatile var previewConfig: PortalConfig? = null
     val ipToMac = ConcurrentHashMap<String, String>()
+
+    /** True if the username bound to this device is blacklisted. */
+    fun accountBlocked(d: Device?): Boolean =
+        d?.authUser?.let { accounts.findByUsername(it)?.blocked == true } == true
+
+    /**
+     * The single source of truth for "may this device use the internet right now": logged in, not
+     * expired, neither device nor bound username blacklisted, and no data/time limit exhausted.
+     */
+    fun canAccess(d: Device?, now: Long = System.currentTimeMillis()): Boolean =
+        d != null && Policy.isActive(d, settings.value, now) && !accountBlocked(d) && !limits.exceeded(d, now)
 
     /** MAC of a hotspot client by IP, from the neighbour cache or a fresh lookup. */
     suspend fun macFor(ip: String): String? {

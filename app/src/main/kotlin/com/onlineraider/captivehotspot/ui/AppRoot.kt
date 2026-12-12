@@ -52,6 +52,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.onlineraider.captivehotspot.ui.screens.AccountsScreen
 import com.onlineraider.captivehotspot.ui.screens.DevicesScreen
+import com.onlineraider.captivehotspot.ui.screens.LimitsScreen
 import com.onlineraider.captivehotspot.ui.screens.PortalDesignScreen
 import com.onlineraider.captivehotspot.ui.screens.PreviewScreen
 import com.onlineraider.captivehotspot.ui.screens.SettingsScreen
@@ -62,7 +63,8 @@ enum class Screen(val title: String) {
     Devices("Verbundene Geräte"),
     Design("Portal-Design"),
     Settings("Einstellungen"),
-    Accounts("Zugangsdaten"),
+    Accounts("Zugang & Konten"),
+    Limits("Limits"),
     Preview("Vorschau"),
 }
 
@@ -116,9 +118,9 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         Screen.Start -> Screen.Start
         Screen.Devices -> Screen.Devices
         Screen.Design, Screen.Preview -> Screen.Design
-        Screen.Settings, Screen.Accounts -> Screen.Settings
+        Screen.Settings, Screen.Accounts, Screen.Limits -> Screen.Settings
     }
-    val showNav = current != Screen.Preview && current != Screen.Accounts
+    val showNav = current != Screen.Preview && current != Screen.Accounts && current != Screen.Limits
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -166,8 +168,9 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                         previewError = vm.startPreview(draft)
                         push(Screen.Preview)
                     })
-                    Screen.Settings -> SettingsScreen(vm, onOpenAccounts = { push(Screen.Accounts) })
+                    Screen.Settings -> SettingsScreen(vm, onOpenAccounts = { push(Screen.Accounts) }, onOpenLimits = { push(Screen.Limits) })
                     Screen.Accounts -> AccountsScreen(vm)
+                    Screen.Limits -> LimitsScreen(vm)
                     Screen.Preview -> PreviewScreen(previewError)
                 }
             }

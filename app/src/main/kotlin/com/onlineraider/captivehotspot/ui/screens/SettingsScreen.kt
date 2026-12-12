@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -57,7 +58,7 @@ private val TIMEOUTS = listOf(
 )
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, modifier: Modifier = Modifier) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val root by vm.rootStatus.collectAsStateWithLifecycle()
     val portal by vm.portal.collectAsStateWithLifecycle()
@@ -81,7 +82,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, modifier: Modif
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            val n = 6
+            val n = 7
             ListRow(
                 "Root-Zugriff",
                 when (val r = root) {
@@ -107,14 +108,24 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, modifier: Modif
             ListRow("Sitzungs-Timeout", timeoutText, Icons.Rounded.Timer, stackedShape(3, n), onClick = { timeoutDialog = true }) {
                 Icon(Icons.Rounded.ChevronRight, null)
             }
+            val pending = accounts.count { it.pending }
             ListRow(
-                "Zugangsdaten",
-                if (accounts.isEmpty()) "Konten, Registrierungen, Export" else "${accounts.size} Einträge",
+                "Zugang & Konten",
+                "Zugangscode, Konten, Anträge" + if (pending > 0) " · $pending offen" else "",
                 Icons.Rounded.Key, stackedShape(4, n), onClick = onOpenAccounts,
             ) { Icon(Icons.Rounded.ChevronRight, null) }
             ListRow(
+                "Limits",
+                if (settings.limitDataMb == 0 && settings.limitTimeMin == 0) "Kein Daten- oder Zeitlimit"
+                else listOfNotNull(
+                    settings.limitDataMb.takeIf { it > 0 }?.let { "$it MB" },
+                    settings.limitTimeMin.takeIf { it > 0 }?.let { "$it Min." },
+                ).joinToString(" · ") + " · ${settings.limitPeriod.label}",
+                Icons.Rounded.DataUsage, stackedShape(5, n), onClick = onOpenLimits,
+            ) { Icon(Icons.Rounded.ChevronRight, null) }
+            ListRow(
                 "Tethering-Offload aus", "Verhindert, dass bestehende Verbindungen die Regeln umgehen (Dienst-Start)",
-                Icons.Rounded.Speed, stackedShape(5, n),
+                Icons.Rounded.Speed, stackedShape(6, n),
             ) { Switch(checked = settings.disableOffload, onCheckedChange = vm::setOffload) }
         }
 

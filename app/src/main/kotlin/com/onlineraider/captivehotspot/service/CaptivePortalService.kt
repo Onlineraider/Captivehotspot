@@ -42,6 +42,8 @@ class CaptivePortalService : Service() {
     private val g get() = CaptiveApp.graph
     private var job: Job? = null
     private var lastNotifText = ""
+    private var lastTick = 0L
+    private var offloadForced = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -116,6 +118,9 @@ class CaptivePortalService : Service() {
                 g.ipToMac.clear()
                 g.devices.flush()
                 g.accounts.flush()
+                g.limits.flush()
+                lastTick = 0L
+                offloadForced = false
                 g.state.value = com.onlineraider.captivehotspot.PortalState(running = false, error = g.state.value.error)
             }
         }
@@ -173,12 +178,27 @@ class CaptivePortalService : Service() {
         val desired = HashMap<String, String>()
         for (d in g.devices.all()) {
             val ip = ipByMac[d.mac] ?: continue
-            if (Policy.isActive(d, s, now)) desired[d.mac] = ip
+            if (g.canAccess(d, now)) desired[d.mac] = ip
         }
-        g.rules.sync(desired)
+        // Limits: count the traffic of the rules that were active until now, then (re)evaluate.
+        val dt = if (lastTick == 0L) 0L else ((now - lastTick) / 1000).coerceIn(0, 10)
+        lastTick = now
+        val deltas = g.rules.pollBytes()
+        g.limits.account(g.rules.whitelisted().keys.filter { it in ipByMac }.toSet(), deltas, dt, now)
+        val desired2 = HashMap<String, String>()
+        for ((mac, ip) in desired) {
+            val d = g.devices.get(mac) ?: continue
+            if (g.canAccess(d, now)) desired2[mac] = ip
+        }
+        g.rules.sync(desired2)
+        if (s.limitDataMb > 0 && !offloadForced && !s.disableOffload) {
+            // byte counters only see traffic that is not offloaded to hardware/eBPF
+            offloadForced = true
+            OffloadControl.disable(g.settings)
+        }
 
         val present = scan.map { it.mac }.toSet()
-        val waiting = present.count { it !in desired }
+        val waiting = present.count { it !in desired2 }
         g.state.value = g.state.value.copy(
             hotspot = hs, rulesActive = g.rules.isApplied, presentMacs = present, error = null,
         )
