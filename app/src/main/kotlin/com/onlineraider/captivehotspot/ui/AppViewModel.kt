@@ -1,0 +1,239 @@
+package com.onlineraider.captivehotspot.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.onlineraider.captivehotspot.CaptiveApp
+import com.onlineraider.captivehotspot.data.Account
+import com.onlineraider.captivehotspot.data.Hotspot
+import com.onlineraider.captivehotspot.data.PortalColor
+import com.onlineraider.captivehotspot.data.PortalConfig
+import com.onlineraider.captivehotspot.data.PortalFiles
+import com.onlineraider.captivehotspot.data.PortalMode
+import com.onlineraider.captivehotspot.data.toConfig
+import com.onlineraider.captivehotspot.root.HotspotDetector
+import com.onlineraider.captivehotspot.root.RootShell
+import com.onlineraider.captivehotspot.root.RootStatus
+import com.onlineraider.captivehotspot.service.PortalController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
+
+/** What the design screen edits before "Speichern". */
+data class DesignDraft(
+    val mode: PortalMode,
+    val title: String,
+    val greeting: String,
+    val color: PortalColor,
+    val codeRequired: Boolean,
+    val code: String,
+)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val g = CaptiveApp.graph
+
+    val settings = g.settings.state
+    val devices = g.devices.devices
+    val accounts = g.accounts.accounts
+    val portal = g.state
+    val rootStatus: StateFlow<RootStatus> = RootShell.status
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val messages = _messages.asSharedFlow()
+
+    /** Hotspot detection while the service is not running (the service reports it itself otherwise). */
+    val polledHotspot: StateFlow<Hotspot?> = flow {
+        while (true) {
+            val hs = if (g.state.value.running) null else runCatching { HotspotDetector.detect(g.settings.value.manualInterface) }.getOrNull()
+            emit(hs)
+            delay(4000)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private fun say(msg: String) { _messages.tryEmit(msg) }
+
+    // ------------------------------------------------------------ portal
+
+    fun togglePortal() {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            if (g.state.value.running) {
+                PortalController.stop(ctx)
+            } else {
+                PortalController.start(ctx)?.let { say(it) }
+            }
+        }
+    }
+
+    fun checkRoot() {
+        viewModelScope.launch {
+            when (RootShell.check()) {
+                is RootStatus.Granted -> say("Root-Zugriff ist erteilt.")
+                else -> say("Root-Zugriff wurde nicht erteilt.")
+            }
+        }
+    }
+
+    fun resetRules() {
+        viewModelScope.launch {
+            val err = PortalController.resetAll(getApplication())
+            say(err ?: "Alle Regeln entfernt, Dienst beendet.")
+        }
+    }
+
+    // ------------------------------------------------------------ devices
+
+    fun setDeviceAllowed(mac: String, allowed: Boolean) {
+        val now = System.currentTimeMillis()
+        g.devices.update(mac) {
+            if (allowed) it.copy(authenticated = true, authenticatedAt = now, authMethod = "manual", authUser = null, blocked = false)
+            else it.copy(authenticated = false, authMethod = null, authUser = null)
+        }
+        viewModelScope.launch(Dispatchers.IO) { PortalController.syncDevice(mac) }
+        if (!g.state.value.running) say("Gespeichert – gilt ab dem Start des Portals.")
+    }
+
+    fun renameDevice(mac: String, name: String) {
+        g.devices.update(mac) { it.copy(name = name.trim().ifEmpty { null }) }
+    }
+
+    fun setDeviceBlocked(mac: String, blocked: Boolean) {
+        g.devices.update(mac) {
+            if (blocked) it.copy(blocked = true, authenticated = false, authMethod = null, authUser = null) else it.copy(blocked = false)
+        }
+        viewModelScope.launch(Dispatchers.IO) { PortalController.syncDevice(mac) }
+    }
+
+    fun forgetDevice(mac: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            g.devices.update(mac) { it.copy(authenticated = false) }
+            PortalController.syncDevice(mac)
+            g.devices.remove(mac)
+        }
+    }
+
+    // ------------------------------------------------------------ portal design
+
+    /** Validates and stores the design; returns an error message for the UI, or null on success. */
+    fun saveDesign(d: DesignDraft): String? {
+        if (d.codeRequired && d.code.trim().length < 4) return "code"
+        if (d.mode == PortalMode.CUSTOM && g.settings.value.customSiteName == null) {
+            say("Bitte zuerst eine HTML-Datei oder ein ZIP auswählen.")
+            return "site"
+        }
+        g.settings.update {
+            copy(
+                mode = d.mode, title = d.title.trim(), greeting = d.greeting.trim(), color = d.color,
+                codeRequired = d.codeRequired, accessCode = d.code.trim(),
+            )
+        }
+        say("Portal-Design gespeichert.")
+        return null
+    }
+
+    fun importSite(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            when (val r = g.portalFiles.import(uri)) {
+                is PortalFiles.ImportResult.Success -> {
+                    g.settings.update { copy(customSiteName = r.name, customSiteBytes = r.bytes, customSiteImportedAt = System.currentTimeMillis()) }
+                    say("„${r.name}“ importiert (${r.files} Datei(en)).")
+                }
+                is PortalFiles.ImportResult.Failure -> say(r.message)
+            }
+        }
+    }
+
+    fun removeSite() {
+        viewModelScope.launch(Dispatchers.IO) {
+            g.portalFiles.remove()
+            g.settings.update { copy(customSiteName = null, customSiteBytes = 0, customSiteImportedAt = 0, mode = PortalMode.DEFAULT) }
+            say("Eigene Seite entfernt.")
+        }
+    }
+
+    // preview ---------------------------------------------------------------------------
+
+    fun startPreview(d: DesignDraft): String? {
+        val s = g.settings.value
+        g.previewConfig = PortalConfig(
+            mode = d.mode,
+            title = d.title.trim(),
+            greeting = d.greeting.trim(),
+            color = d.color,
+            codeRequired = d.codeRequired && d.code.isNotBlank(),
+            accountsEnabled = s.accountsEnabled,
+            selfRegistration = s.selfRegistration,
+            hasCustomSite = s.customSiteName != null,
+        )
+        return g.host.acquireWeb()
+    }
+
+    fun stopPreview() {
+        g.previewConfig = null
+        g.host.releaseWeb()
+    }
+
+    // ------------------------------------------------------------ settings
+
+    fun setHttpsBlock(v: Boolean) = g.settings.update { copy(httpsBlock = v) }
+    fun setTimeout(min: Int) = g.settings.update { copy(sessionTimeoutMin = min) }
+    fun setOffload(v: Boolean) = g.settings.update { copy(disableOffload = v) }
+    fun setInterface(name: String?) = g.settings.update { copy(manualInterface = name) }
+
+    suspend fun loadInterfaces(): List<Hotspot> = withContext(Dispatchers.IO) {
+        runCatching { HotspotDetector.candidates() }.getOrDefault(emptyList())
+    }
+
+    // ------------------------------------------------------------ accounts
+
+    fun setAccountsEnabled(v: Boolean) = g.settings.update { copy(accountsEnabled = v) }
+    fun setSelfRegistration(v: Boolean) = g.settings.update { copy(selfRegistration = v) }
+    fun setAutoApprove(v: Boolean) = g.settings.update { copy(autoApproveRegistrations = v) }
+
+    /** Returns an error text or null. */
+    fun addAccount(username: String, password: String): String? {
+        val u = username.trim()
+        if (u.length !in 3..64) return "Benutzername: 3–64 Zeichen."
+        if (password.length !in 6..128) return "Passwort: 6–128 Zeichen."
+        if (g.accounts.usernameTaken(u)) return "Benutzername ist schon vergeben."
+        viewModelScope.launch(Dispatchers.Default) {
+            g.accounts.create(u, password)
+            say("Konto „$u“ angelegt.")
+        }
+        return null
+    }
+
+    fun setAccountApproved(id: String, approved: Boolean) = g.accounts.setApproved(id, approved)
+    fun deleteAccount(id: String) {
+        g.accounts.remove(id)
+        say("Eintrag gelöscht.")
+    }
+
+    fun accountsCsv(list: List<Account>): String {
+        fun q(s: String?) = "\"" + (s ?: "").replace("\"", "\"\"") + "\""
+        val df = DateFormat.getDateTimeInstance()
+        val keys = list.flatMap { it.fields.keys }.distinct().sorted()
+        val sb = StringBuilder()
+        sb.append((listOf("username", "source", "approved", "created", "last_login", "device_mac") + keys).joinToString(",") { q(it) }).append('\n')
+        for (a in list) {
+            val row = listOf(
+                a.username, a.source, a.approved.toString(), df.format(Date(a.createdAt)),
+                if (a.lastLogin > 0) df.format(Date(a.lastLogin)) else "", a.deviceMac,
+            ) + keys.map { a.fields[it] }
+            sb.append(row.joinToString(",") { q(it) }).append('\n')
+        }
+        return sb.toString()
+    }
+
+    val currentConfig: PortalConfig get() = g.settings.value.toConfig()
+}

@@ -1,0 +1,172 @@
+package com.onlineraider.captivehotspot.data
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.UUID
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+import android.util.Base64
+
+class SettingsRepository(context: Context) {
+    private val prefs = context.getSharedPreferences("portal_settings", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(load())
+    val state: StateFlow<PortalSettings> = _state
+    val value: PortalSettings get() = _state.value
+
+    private fun load(): PortalSettings {
+        val d = PortalSettings()
+        return PortalSettings(
+            mode = runCatching { PortalMode.valueOf(prefs.getString("mode", "")!!) }.getOrDefault(d.mode),
+            title = prefs.getString("title", d.title)!!,
+            greeting = prefs.getString("greeting", d.greeting)!!,
+            color = runCatching { PortalColor.valueOf(prefs.getString("color", "")!!) }.getOrDefault(d.color),
+            codeRequired = prefs.getBoolean("codeRequired", d.codeRequired),
+            accessCode = prefs.getString("accessCode", d.accessCode)!!,
+            accountsEnabled = prefs.getBoolean("accountsEnabled", d.accountsEnabled),
+            selfRegistration = prefs.getBoolean("selfRegistration", d.selfRegistration),
+            autoApproveRegistrations = prefs.getBoolean("autoApprove", d.autoApproveRegistrations),
+            httpsBlock = prefs.getBoolean("httpsBlock", d.httpsBlock),
+            sessionTimeoutMin = prefs.getInt("timeoutMin", d.sessionTimeoutMin),
+            manualInterface = prefs.getString("manualInterface", null),
+            disableOffload = prefs.getBoolean("disableOffload", d.disableOffload),
+            customSiteName = prefs.getString("customSiteName", null),
+            customSiteBytes = prefs.getLong("customSiteBytes", 0L),
+            customSiteImportedAt = prefs.getLong("customSiteAt", 0L),
+        )
+    }
+
+    @Synchronized
+    fun update(change: PortalSettings.() -> PortalSettings) {
+        val s = _state.value.change()
+        _state.value = s
+        prefs.edit()
+            .putString("mode", s.mode.name)
+            .putString("title", s.title)
+            .putString("greeting", s.greeting)
+            .putString("color", s.color.name)
+            .putBoolean("codeRequired", s.codeRequired)
+            .putString("accessCode", s.accessCode)
+            .putBoolean("accountsEnabled", s.accountsEnabled)
+            .putBoolean("selfRegistration", s.selfRegistration)
+            .putBoolean("autoApprove", s.autoApproveRegistrations)
+            .putBoolean("httpsBlock", s.httpsBlock)
+            .putInt("timeoutMin", s.sessionTimeoutMin)
+            .putString("manualInterface", s.manualInterface)
+            .putBoolean("disableOffload", s.disableOffload)
+            .putString("customSiteName", s.customSiteName)
+            .putLong("customSiteBytes", s.customSiteBytes)
+            .putLong("customSiteAt", s.customSiteImportedAt)
+            .apply()
+    }
+
+    /** Persisted so a crash while offload was disabled can still be reverted ("null" = was unset). */
+    var offloadBackup: String?
+        get() = prefs.getString("offloadBackup", null)
+        set(v) { prefs.edit().putString("offloadBackup", v).apply() }
+}
+
+class DeviceRepository(file: File, scope: CoroutineScope) {
+    private val store = JsonStore(file, scope, { it.mac }, { it.toJson() }, { Device.fromJson(it) })
+    val devices: StateFlow<List<Device>> = store.items
+
+    fun get(mac: String): Device? = store.get(mac.lowercase())
+    fun all(): List<Device> = store.snapshot()
+
+    fun upsert(mac: String, now: Long = System.currentTimeMillis(), change: (Device) -> Device): Device? {
+        val key = mac.lowercase()
+        return store.modify(key, create = { Device(mac = key, firstSeen = now, lastSeen = now) }, change = change)
+    }
+
+    fun update(mac: String, change: (Device) -> Device): Device? = store.modify(mac.lowercase(), null, change)
+    fun remove(mac: String) = store.remove(mac.lowercase())
+    fun flush() = store.flush()
+}
+
+class AccountRepository(file: File, scope: CoroutineScope) {
+    private val store = JsonStore(file, scope, { it.id }, { it.toJson() }, { Account.fromJson(it) })
+    val accounts: StateFlow<List<Account>> = store.items
+
+    fun all(): List<Account> = store.snapshot()
+    fun get(id: String): Account? = store.get(id)
+    fun findByUsername(username: String): Account? =
+        store.snapshot().firstOrNull { it.username.equals(username, ignoreCase = true) }
+
+    fun usernameTaken(username: String) = findByUsername(username) != null
+
+    fun create(
+        username: String?,
+        password: String?,
+        fields: Map<String, String> = emptyMap(),
+        source: String = "app",
+        approved: Boolean = true,
+        deviceMac: String? = null,
+    ): Account {
+        val salt = if (password != null) Passwords.newSalt() else null
+        val iterations = if (password != null) Passwords.ITERATIONS else 0
+        val hash = if (password != null && salt != null) Passwords.hash(password, salt, iterations) else null
+        val acc = Account(
+            id = UUID.randomUUID().toString(),
+            username = username?.trim()?.takeIf { it.isNotEmpty() },
+            salt = salt,
+            hash = hash,
+            iterations = iterations,
+            fields = fields,
+            source = source,
+            approved = approved,
+            createdAt = System.currentTimeMillis(),
+            deviceMac = deviceMac,
+        )
+        store.put(acc)
+        return acc
+    }
+
+    fun setApproved(id: String, approved: Boolean) {
+        store.modify(id, null) { it.copy(approved = approved) }
+    }
+
+    fun touchLogin(id: String) {
+        store.modify(id, null) { it.copy(lastLogin = System.currentTimeMillis()) }
+    }
+
+    fun remove(id: String) = store.remove(id)
+    fun flush() = store.flush()
+
+    /** Constant-time-ish verification; returns the account on success. */
+    fun verify(username: String, password: String): Account? {
+        val acc = findByUsername(username)
+        if (acc == null || !acc.canLogin) {
+            // burn comparable time so unknown users are not distinguishable by timing
+            Passwords.hash(password, DUMMY_SALT, Passwords.ITERATIONS)
+            return null
+        }
+        val calc = Passwords.hash(password, acc.salt!!, acc.iterations)
+        return if (MessageDigest.isEqual(calc.toByteArray(), acc.hash!!.toByteArray())) acc else null
+    }
+
+    private companion object {
+        const val DUMMY_SALT = "AAAAAAAAAAAAAAAAAAAAAA=="
+    }
+}
+
+object Passwords {
+    const val ITERATIONS = 60_000
+    private val random = SecureRandom()
+
+    fun newSalt(): String {
+        val b = ByteArray(16)
+        random.nextBytes(b)
+        return Base64.encodeToString(b, Base64.NO_WRAP)
+    }
+
+    fun hash(password: String, saltB64: String, iterations: Int): String {
+        val salt = Base64.decode(saltB64, Base64.NO_WRAP)
+        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, 256)
+        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        return Base64.encodeToString(key, Base64.NO_WRAP)
+    }
+}

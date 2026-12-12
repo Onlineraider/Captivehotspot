@@ -1,0 +1,158 @@
+package com.onlineraider.captivehotspot.ui.screens
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.onlineraider.captivehotspot.data.Device
+import com.onlineraider.captivehotspot.data.Policy
+import com.onlineraider.captivehotspot.ui.AppViewModel
+import com.onlineraider.captivehotspot.ui.components.EmptyState
+import com.onlineraider.captivehotspot.ui.components.ListRow
+import com.onlineraider.captivehotspot.ui.components.deviceIcon
+import com.onlineraider.captivehotspot.ui.components.pressScale
+import com.onlineraider.captivehotspot.ui.components.stackedShape
+
+fun deviceStatus(d: Device, settings: com.onlineraider.captivehotspot.data.PortalSettings): String = when {
+    d.blocked -> "Gesperrt"
+    Policy.isActive(d, settings) -> "Authentifiziert"
+    else -> "Wartet auf Login"
+}
+
+@Composable
+fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Unit, modifier: Modifier = Modifier) {
+    val portal by vm.portal.collectAsStateWithLifecycle()
+    val polled by vm.polledHotspot.collectAsStateWithLifecycle()
+    val devices by vm.devices.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+
+    val hotspot = if (portal.running) portal.hotspot else polled
+    val present = devices.filter { it.mac in portal.presentMacs }
+    val waiting = present.count { !Policy.isActive(it, settings) }
+    val recent = devices.sortedByDescending { it.lastSeen }.take(5)
+
+    val (headline, body) = when {
+        portal.error != null && !portal.running -> "Fehler" to portal.error!!
+        portal.error != null -> "Hotspot aktiv" to portal.error!!
+        hotspot != null && portal.running -> {
+            "Hotspot aktiv" to buildString {
+                append(if (present.size == 1) "1 Gerät verbunden" else "${present.size} Geräte verbunden")
+                append(" · ")
+                append(if (waiting == 1) "1 wartet auf Login" else "$waiting warten auf Login")
+            }
+        }
+        hotspot != null -> "Hotspot aktiv" to "Portal ist aus – Clients haben freien Zugriff. Tippe auf „Portal starten“."
+        portal.running -> "Hotspot nicht aktiv" to "Das Portal wartet auf den Hotspot …"
+        else -> "Hotspot nicht aktiv" to "Schalte den Android-Hotspot ein, um das Portal zu nutzen."
+    }
+    val isError = portal.error != null
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Card(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+            ),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(headline, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    body,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                hotspot?.let {
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        "Interface ${it.name} · ${it.ip}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        val source = remember { MutableInteractionSource() }
+        val btnModifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).pressScale(source)
+        if (portal.running) {
+            FilledTonalButton(onClick = onToggle, modifier = btnModifier, interactionSource = source) {
+                Icon(Icons.Rounded.StopCircle, null, Modifier.size(24.dp))
+                Spacer(Modifier.size(8.dp))
+                Text("Portal läuft", style = MaterialTheme.typography.labelLarge)
+            }
+        } else {
+            Button(onClick = onToggle, modifier = btnModifier, interactionSource = source) {
+                Icon(Icons.Rounded.PowerSettingsNew, null, Modifier.size(24.dp))
+                Spacer(Modifier.size(8.dp))
+                Text("Portal starten", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+
+        Text("Zuletzt verbunden", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+
+        if (recent.isEmpty()) {
+            EmptyState("Noch keine Geräte", "Sobald sich ein Gerät mit deinem Hotspot verbindet und das Portal läuft, erscheint es hier.")
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                recent.forEachIndexed { i, d ->
+                    val status = deviceStatus(d, settings)
+                    ListRow(
+                        headline = d.displayName,
+                        supporting = "${d.mac} · $status",
+                        icon = deviceIcon(d.type),
+                        shape = stackedShape(i, recent.size),
+                        onClick = onOpenDevices,
+                        trailing = {
+                            Icon(
+                                when (status) {
+                                    "Authentifiziert" -> Icons.Rounded.CheckCircle
+                                    "Gesperrt" -> Icons.Rounded.Block
+                                    else -> Icons.Rounded.Lock
+                                },
+                                null,
+                                tint = if (status == "Authentifiziert") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.size(8.dp))
+    }
+}

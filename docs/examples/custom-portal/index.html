@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mein WLAN</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px;background:#fafafa;color:#222}
+  h1{font-size:22px} input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px;border-radius:10px;border:1px solid #bbb}
+  button{background:#984061;color:#fff;border:0} .err{color:#b3261e;min-height:1.4em} [hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Willkommen im WLAN</h1>
+<div id="login">
+  <input id="code" placeholder="Zugangscode (falls aktiv)">
+  <input id="user" placeholder="Benutzername (falls Konten aktiv)">
+  <input id="pass" type="password" placeholder="Passwort">
+  <button id="go">Verbinden</button>
+  <button id="showReg" style="background:#eee;color:#222">Registrieren</button>
+</div>
+<div id="reg" hidden>
+  <input id="rUser" placeholder="Benutzername">
+  <input id="rPass" type="password" placeholder="Passwort (min. 6 Zeichen)">
+  <input id="rMail" type="email" placeholder="E-Mail">
+  <input id="rName" placeholder="Name">
+  <button id="regGo">Registrieren &amp; verbinden</button>
+</div>
+<p class="err" id="err"></p>
+<p id="ok" hidden>&#10003; Du bist verbunden.</p>
+<script>
+// All endpoints are same-origin. Send JSON (or form data); every answer is JSON.
+async function api(path, body) {
+  const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: {'Content-Type': 'application/json'},
+                               body: body ? JSON.stringify(body) : undefined, cache: 'no-store'});
+  return r.json();
+}
+const $ = id => document.getElementById(id);
+function connected() { $('login').hidden = $('reg').hidden = true; $('ok').hidden = false; $('err').textContent = ''; }
+
+api('/api/status').then(s => { if (s.authenticated) connected(); });   // already logged in?
+
+$('go').onclick = async () => {
+  const body = {};
+  if ($('code').value) body.code = $('code').value;                    // access code login
+  if ($('user').value) { body.username = $('user').value; body.password = $('pass').value; }  // account login
+  const r = await api('/api/login', body);                             // empty body = click-through (if no auth configured)
+  r.ok ? connected() : $('err').textContent = r.message;
+};
+$('showReg').onclick = () => { $('login').hidden = true; $('reg').hidden = false; };
+$('regGo').onclick = async () => {
+  // username/password are optional; any other field (email, name, phone ...) is stored with the record.
+  const r = await api('/api/register', {username: $('rUser').value, password: $('rPass').value,
+                                        email: $('rMail').value, name: $('rName').value});
+  if (!r.ok) $('err').textContent = r.message;
+  else if (r.authenticated) connected();
+  else $('err').textContent = 'Gespeichert. Dein Konto muss noch freigegeben werden.';
+};
+</script>
+</body>
+</html>
