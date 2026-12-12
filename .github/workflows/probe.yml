@@ -5,6 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for a in material3/material3 material3/material3-adaptive-navigation-suite; do :; done
-          curl -s https://dl.google.com/android/maven2/androidx/compose/material3/material3/maven-metadata.xml | grep -E "<version>(1\.[45])" | tr -d ' \n' ; echo
-          curl -s https://dl.google.com/android/maven2/androidx/compose/compose-bom/maven-metadata.xml | grep -E "<version>2025\.(1|0[9])|2026" | tr -d ' \n'; echo
+          curl -s https://dl.google.com/android/maven2/androidx/compose/material3/material3/maven-metadata.xml | grep -oE "<version>1\.[5-9][^<]*" | grep -vE "alpha|beta|rc" | tr '\n' ' '; echo
+          curl -s https://dl.google.com/android/maven2/androidx/compose/compose-bom/2026.12.00/compose-bom-2026.12.00.pom | grep -A1 -E "material3|material-icons-extended|<artifactId>ui</" | tr -d ' \n'; echo
+          for a in activity/activity-compose core/core-ktx lifecycle/lifecycle-runtime-compose; do echo $a; curl -s https://dl.google.com/android/maven2/androidx/$a/maven-metadata.xml | grep -oE "<release>[^<]*"; done
+          curl -s https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml | grep -oE "<release>[^<]*"
+          curl -s https://dl.google.com/android/maven2/com/android/application/com.android.application.gradle.plugin/maven-metadata.xml | grep -oE "<release>[^<]*"
