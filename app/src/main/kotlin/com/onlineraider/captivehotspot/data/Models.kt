@@ -241,7 +241,7 @@ data class Hotspot(val name: String, val ip: String, val prefix: Int) {
 /** Rules for when a device counts as logged in. */
 object Policy {
     fun expired(d: Device, s: PortalSettings, now: Long): Boolean =
-        s.sessionTimeoutMin > 0 && d.authMethod != "manual" && d.authenticatedAt > 0 &&
+        s.sessionTimeoutMin > 0 && d.authMethod != "manual" && d.authMethod != "application" && d.authenticatedAt > 0 &&
             now - d.authenticatedAt > s.sessionTimeoutMin * 60_000L
 
     fun isActive(d: Device, s: PortalSettings, now: Long = System.currentTimeMillis()): Boolean =
@@ -249,7 +249,7 @@ object Policy {
 
     /** Epoch seconds when the session ends, or null if it never does. */
     fun expiresAt(d: Device, s: PortalSettings): Long? =
-        if (s.sessionTimeoutMin > 0 && d.authMethod != "manual" && d.authenticatedAt > 0)
+        if (s.sessionTimeoutMin > 0 && d.authMethod != "manual" && d.authMethod != "application" && d.authenticatedAt > 0)
             (d.authenticatedAt + s.sessionTimeoutMin * 60_000L) / 1000 else null
 }
 

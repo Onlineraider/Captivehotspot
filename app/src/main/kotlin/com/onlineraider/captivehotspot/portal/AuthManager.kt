@@ -159,11 +159,12 @@ class AuthManager(private val g: AppGraph) {
     fun grantApplication(client: ClientInfo): Boolean {
         val mac = client.mac ?: return false
         val a = g.accounts.applicationFor(mac) ?: return false
-        if (!a.approved || a.blocked) return false
+        if (!a.approved || a.blocked || a.lastLogin > 0) return false // grant once; later revokes stay revoked
         val dev = g.devices.get(mac)
         if (dev?.blocked == true) return false
         if (limitError(client, a.username) != null) return false
         authenticate(client, "application", a.username)
+        g.accounts.touchLogin(a.id)
         return true
     }
 
