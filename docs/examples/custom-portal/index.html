@@ -3,58 +3,114 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mein WLAN</title>
+<title>{{title}}</title>
+<link rel="stylesheet" href="/api/theme.css">
 <style>
+  :root{--accent:var(--portal-accent,#984061)}
   body{font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px;background:#fafafa;color:#222}
-  h1{font-size:22px} input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px;border-radius:10px;border:1px solid #bbb}
-  button{background:#984061;color:#fff;border:0} .err{color:#b3261e;min-height:1.4em} [hidden]{display:none}
+  h1{font-size:22px} input,textarea,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px;border-radius:10px;border:1px solid #bbb;font-family:inherit}
+  button{background:var(--accent);color:#fff;border:0} button.alt{background:#eee;color:#222}
+  .err{color:#b3261e;min-height:1.4em} .note{background:#eee;border-radius:10px;padding:10px} [hidden]{display:none}
+  .bar{height:8px;background:#ddd;border-radius:4px;overflow:hidden} .bar i{display:block;height:100%;background:var(--accent)}
 </style>
 </head>
 <body>
-<h1>Willkommen im WLAN</h1>
-<div id="login">
-  <input id="code" placeholder="Zugangscode (falls aktiv)">
-  <input id="user" placeholder="Benutzername (falls Konten aktiv)">
-  <input id="pass" type="password" placeholder="Passwort">
+<h1>{{title}}</h1>
+<p>{{greeting}}</p>
+
+<div id="login" hidden>
+  <input id="code" placeholder="Zugangscode" hidden>
+  <div id="acct" hidden>
+    <input id="user" placeholder="Benutzername"><input id="pass" type="password" placeholder="Passwort">
+  </div>
   <button id="go">Verbinden</button>
-  <button id="showReg" style="background:#eee;color:#222">Registrieren</button>
+  <button class="alt" id="showReg" hidden>Registrieren</button>
+  <button class="alt" id="showApply" hidden>Zugang beantragen</button>
 </div>
+
 <div id="reg" hidden>
-  <input id="rUser" placeholder="Benutzername">
-  <input id="rPass" type="password" placeholder="Passwort (min. 6 Zeichen)">
-  <input id="rMail" type="email" placeholder="E-Mail">
-  <input id="rName" placeholder="Name">
+  <input id="rUser" placeholder="Benutzername"><input id="rPass" type="password" placeholder="Passwort (min. 6 Zeichen)">
+  <input id="rMail" type="email" placeholder="E-Mail"><input id="rName" placeholder="Name">
   <button id="regGo">Registrieren &amp; verbinden</button>
 </div>
-<p class="err" id="err"></p>
-<p id="ok" hidden>&#10003; Du bist verbunden.</p>
-<script>
-// All endpoints are same-origin. Send JSON (or form data); every answer is JSON.
-async function api(path, body) {
-  const r = await fetch(path, {method: body ? 'POST' : 'GET', headers: {'Content-Type': 'application/json'},
-                               body: body ? JSON.stringify(body) : undefined, cache: 'no-store'});
-  return r.json();
-}
-const $ = id => document.getElementById(id);
-function connected() { $('login').hidden = $('reg').hidden = true; $('ok').hidden = false; $('err').textContent = ''; }
 
-api('/api/status').then(s => { if (s.authenticated) connected(); });   // already logged in?
+<div id="apply" hidden>
+  <input id="aName" placeholder="Name"><input id="aMail" type="email" placeholder="E-Mail">
+  <textarea id="aMsg" placeholder="Nachricht an den Administrator"></textarea>
+  <button id="applyGo">Antrag senden</button>
+</div>
+
+<p class="note" id="pending" hidden>Dein Antrag wird geprüft. Diese Seite aktualisiert sich automatisch.</p>
+<p class="err" id="err"></p>
+
+<div id="ok" hidden>
+  <h2>&#10003; Du bist verbunden.</h2>
+  <div id="usage"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const show = (id, v = true) => $(id).hidden = !v;
+// Every endpoint is same-origin and answers JSON. Send JSON or form data.
+const api = (path, body) => fetch(path, {method: body ? 'POST' : 'GET', headers: {'Content-Type': 'application/json'},
+                                          body: body ? JSON.stringify(body) : undefined, cache: 'no-store'}).then(r => r.json());
+
+const fmtB = b => b >= 1073741824 ? (b/1073741824).toFixed(2) + ' GB' : (b/1048576).toFixed(0) + ' MB';
+const fmtT = s => Math.floor(s/3600) + ' h ' + Math.floor(s%3600/60) + ' min';
+
+function renderUsage(u) {
+  if (!u || !u.enabled) { $('usage').innerHTML = ''; return; }
+  let h = '';
+  if (u.data) h += `<p>Daten: ${fmtB(u.data.remainingBytes)} übrig von ${fmtB(u.data.limitBytes)}</p><div class="bar"><i style="width:${100*u.data.usedBytes/u.data.limitBytes}%"></i></div>`;
+  if (u.time) h += `<p>Zeit: ${fmtT(u.time.remainingSeconds)} übrig von ${fmtT(u.time.limitSeconds)}</p><div class="bar"><i style="width:${100*u.time.usedSeconds/u.time.limitSeconds}%"></i></div>`;
+  if (u.resetsAt) h += `<p><small>Zurückgesetzt am ${new Date(u.resetsAt*1000).toLocaleString()}</small></p>`;
+  $('usage').innerHTML = h;
+}
+
+let poll;
+function connected() {
+  ['login','reg','apply','pending'].forEach(i => show(i, false));
+  show('ok'); $('err').textContent = ''; clearInterval(poll);
+  const refresh = () => api('/api/usage').then(r => renderUsage(r.usage));
+  refresh(); setInterval(refresh, 15000);
+}
+
+function setup(s) {
+  const m = s.methods;
+  show('code', m.code); show('acct', m.account);
+  show('showReg', m.register); show('showApply', m.apply && s.application === 'none');
+  show('login', true);
+  if (s.application === 'pending') {
+    show('pending'); show('login', false);
+    poll = poll || setInterval(() => api('/api/status').then(r => r.authenticated ? connected() : null), 4000);
+  } else if (s.application === 'rejected') {
+    $('err').textContent = 'Dein Antrag wurde abgelehnt.';
+  }
+  if (s.usage && s.usage.exceeded) $('err').textContent = s.usage.reason;   // e.g. "Datenlimit erreicht"
+}
+api('/api/status').then(s => s.authenticated ? connected() : setup(s));
 
 $('go').onclick = async () => {
   const body = {};
-  if ($('code').value) body.code = $('code').value;                    // access code login
-  if ($('user').value) { body.username = $('user').value; body.password = $('pass').value; }  // account login
-  const r = await api('/api/login', body);                             // empty body = click-through (if no auth configured)
+  if (!$('code').hidden && $('code').value) body.code = $('code').value;              // access code
+  if (!$('acct').hidden && $('user').value) { body.username = $('user').value; body.password = $('pass').value; }
+  const r = await api('/api/login', body);                                               // empty body = click-through
   r.ok ? connected() : $('err').textContent = r.message;
 };
-$('showReg').onclick = () => { $('login').hidden = true; $('reg').hidden = false; };
+$('showReg').onclick = () => { show('login', false); show('reg'); };
+$('showApply').onclick = () => { show('login', false); show('apply'); };
 $('regGo').onclick = async () => {
-  // username/password are optional; any other field (email, name, phone ...) is stored with the record.
-  const r = await api('/api/register', {username: $('rUser').value, password: $('rPass').value,
-                                        email: $('rMail').value, name: $('rName').value});
+  // username/password are optional; every other field (email, name, phone ...) is stored with the record
+  const r = await api('/api/register', {username: $('rUser').value, password: $('rPass').value, email: $('rMail').value, name: $('rName').value});
   if (!r.ok) $('err').textContent = r.message;
   else if (r.authenticated) connected();
   else $('err').textContent = 'Gespeichert. Dein Konto muss noch freigegeben werden.';
+};
+$('applyGo').onclick = async () => {
+  const r = await api('/api/apply', {name: $('aName').value, email: $('aMail').value, message: $('aMsg').value});
+  if (!r.ok) { $('err').textContent = r.message; return; }
+  show('apply', false); show('pending');
+  poll = setInterval(() => api('/api/status').then(s => s.authenticated ? connected() : null), 4000);   // accepted => logged in automatically
 };
 </script>
 </body>
