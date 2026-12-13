@@ -58,6 +58,7 @@ class NetworkRuleManager {
             return false
         }
         RootShell.run(cleanupScript())
+        ttlIface = null
         whitelist.clear()
         lastBytes.clear()
         vpnApplied.clear(); vpnMacs = emptySet(); needBaseline.clear()
@@ -337,7 +338,46 @@ class NetworkRuleManager {
     }
 
     /** Removes every rule and chain this app ever created. Safe to call at any time. */
+    private var ttlIface: String? = null
+    private var ttlChecked = 0L
+
+    /**
+     * Keeps TTL/hop limit of hotspot traffic at 64 after forwarding: packets entering from the hotspot get 65 so the
+     * routing decrement leaves 64. Returns null if fine/off, else a short problem text.
+     */
+    suspend fun syncTtl(on: Boolean, iface: String): String? = mutex.withLock {
+        val now = System.currentTimeMillis()
+        if (!on) {
+            if (ttlIface != null || now - ttlChecked > 30_000) {
+                RootShell.run(ttlOffScript())
+                ttlIface = null; ttlChecked = now
+            }
+            return@withLock null
+        }
+        if (!ifRe.matches(iface)) return@withLock null
+        if (ttlIface == iface && now - ttlChecked < 10_000) return@withLock null
+        ttlChecked = now
+        val c = "-i $iface -m comment --comment $TTL_TAG"
+        val (_, out) = RootShell.run(
+            listOf(
+                "$IPT -t mangle -C PREROUTING $c -j TTL --ttl-set 65 2>/dev/null || $IPT -t mangle -I PREROUTING 1 $c -j TTL --ttl-set 65 2>/dev/null; true",
+                "$IP6T -t mangle -C PREROUTING $c -j HL --hl-set 65 2>/dev/null || $IP6T -t mangle -I PREROUTING 1 $c -j HL --hl-set 65 2>/dev/null; true",
+                "echo v4:$($IPT -t mangle -S PREROUTING 2>/dev/null | grep -c -e '--comment $TTL_TAG')",
+                "echo v6:$($IP6T -t mangle -S PREROUTING 2>/dev/null | grep -c -e '--comment $TTL_TAG')",
+            ),
+        )
+        val v4 = out.any { it.trim().let { l -> l.startsWith("v4:") && l != "v4:0" } }
+        val v6 = out.any { it.trim().let { l -> l.startsWith("v6:") && l != "v6:0" } }
+        ttlIface = iface
+        when {
+            !v4 -> "Kernel unterstützt TTL-Regel nicht (xt_TTL fehlt)"
+            !v6 -> "IPv4 gesetzt, IPv6 (HL) vom Kernel nicht unterstützt"
+            else -> null
+        }
+    }
+
     suspend fun cleanup(): Boolean = mutex.withLock {
+        ttlIface = null
         val (ok, _) = RootShell.run(cleanupScript())
         whitelist.clear()
         vpnApplied.clear(); vpnMacs = emptySet(); needBaseline.clear()
@@ -394,6 +434,7 @@ class NetworkRuleManager {
         private const val IPR = "/system/bin/ip"
         private const val PREF_ROUTE = 20400
         private const val PREF_KILL = 20401
+        private const val TTL_TAG = "cphttl"
         private const val IPT = "iptables -w"
         private const val IP6T = "ip6tables -w"
 
@@ -415,8 +456,13 @@ class NetworkRuleManager {
                 "while ${IPR} rule del pref ${PREF_ROUTE} 2>/dev/null; do :; done",
                 "while ${IPR} rule del pref ${PREF_KILL} 2>/dev/null; do :; done",
                 "$IPT -t nat -S POSTROUTING 2>/dev/null | grep -e \"--comment cphvpn-\" | sed 's/^-A/-D/' | while read -r r; do $IPT -t nat ${'$'}r 2>/dev/null; done",
+                ttlOffScript(),
                 "true",
             ).joinToString("\n")
+        }
+
+        fun ttlOffScript(): String = listOf(IPT, IP6T).joinToString("\n") { t ->
+            "$t -t mangle -S PREROUTING 2>/dev/null | grep -e '--comment $TTL_TAG' | sed 's/^-A/-D/' | while read -r r; do $t -t mangle ${'$'}r 2>/dev/null; done"
         }
     }
 }

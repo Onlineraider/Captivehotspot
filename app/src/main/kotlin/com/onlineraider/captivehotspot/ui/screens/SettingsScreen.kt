@@ -89,7 +89,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             SectionHeader("Netzwerk")
             Spacer(Modifier.height(4.dp))
-            val n = 4
+            val n = 5
             ListRow(
                 "Root-Zugriff",
                 when (val r = root) {
@@ -116,6 +116,13 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
                 "Tethering-Offload aus", "Verhindert, dass bestehende Verbindungen die Regeln umgehen (Dienst-Start)",
                 Icons.Rounded.Speed, stackedShape(3, n),
             ) { Switch(checked = settings.disableOffload, onCheckedChange = vm::setOffload) }
+            val ttlProblem by vm.ttlProblem.collectAsStateWithLifecycle()
+            val ttlBad = settings.lockTtl && ttlProblem != null
+            ListRow(
+                "TTL auf 64 sperren",
+                if (ttlBad) ttlProblem.orEmpty() else "Hotspot-Verkehr sieht aus wie vom Telefon (gegen Tethering-Erkennung)",
+                if (ttlBad) Icons.Rounded.Warning else Icons.Rounded.Timer, stackedShape(4, n),
+            ) { Switch(checked = settings.lockTtl, onCheckedChange = vm::setLockTtl) }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

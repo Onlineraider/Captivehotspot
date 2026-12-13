@@ -49,6 +49,7 @@ data class PortalSettings(
     val blockEncryptedDns: Boolean = true,   // keep clients from bypassing the filter via DoT/DoH
     val customRules: String = "",
     val filterLists: List<FilterList> = emptyList(),
+    val lockTtl: Boolean = false,            // set TTL/hop limit of hotspot traffic to 64 (hides tethering from carriers)
     val vpnEnabled: Boolean = false,         // route hotspot clients through the phone's VPN (per client)
     val vpnDefault: Boolean = true,          // clients without their own setting use the VPN
     val vpnKillSwitch: Boolean = true,       // VPN clients get no internet while the VPN is down

@@ -56,6 +56,8 @@ class AppGraph(val app: Application) {
     val ipToMac = ConcurrentHashMap<String, String>()
 
     val vpnStatus = MutableStateFlow(com.onlineraider.captivehotspot.root.VpnStatus())
+    /** Non-null when the kernel refused the TTL rule (e.g. no xt_TTL). */
+    val ttlProblem = MutableStateFlow<String?>(null)
 
     /**
      * Should this device's traffic go through the VPN? Device setting first, then the setting of the

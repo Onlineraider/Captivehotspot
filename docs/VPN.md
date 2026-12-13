@@ -25,3 +25,6 @@ Leitet den Hotspot-Verkehr einzelner Clients durch das VPN des Telefons. Die Ent
 ## Hinweise
 - Nicht auf einem Gerät getestet; nur Build-geprüft (CI).
 - Manche Kernel brauchen `rp_filter` gelockert. Beachte die Nutzungsbedingungen deines VPN-Anbieters.
+
+## TTL auf 64 sperren
+Einstellungen → Netzwerk. Setzt TTL (IPv4) bzw. Hop Limit (IPv6) von Hotspot-Paketen beim Eintritt auf 65, nach dem Weiterleiten sind es 64 – wie bei Paketen des Telefons selbst. Braucht Kernel-Unterstützung (`xt_TTL`/`xt_HL`); fehlt sie, zeigt die App eine Warnung. Regeln tragen den Kommentar `cphttl` und werden beim Stoppen entfernt.

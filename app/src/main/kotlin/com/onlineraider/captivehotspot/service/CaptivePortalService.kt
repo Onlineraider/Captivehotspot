@@ -115,6 +115,7 @@ class CaptivePortalService : Service() {
             withContext(NonCancellable) {
                 g.rules.cleanup()
                 RootShell.run(NetworkRuleManager.cleanupScript())
+                g.ttlProblem.value = null
                 g.releaseVpnModule()
                 g.vpnStatus.value = com.onlineraider.captivehotspot.root.VpnStatus()
                 OffloadControl.restore(g.settings)
@@ -163,6 +164,7 @@ class CaptivePortalService : Service() {
                 g.rules.apply(hs, Ports.DNS, Ports.HTTP, s.httpsBlock)
             }
         }
+        g.ttlProblem.value = g.rules.syncTtl(s.lockTtl, hs.name)
         val scan = ClientScanner.scan(hs.name)
         g.ipToMac.clear()
         scan.forEach { g.ipToMac[it.ip] = it.mac }

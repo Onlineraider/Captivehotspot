@@ -247,6 +247,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!on) viewModelScope.launch { g.releaseVpnModule() }
     }
     fun setVpnDefault(on: Boolean) = g.settings.update { copy(vpnDefault = on) }
+    fun setLockTtl(on: Boolean) = g.settings.update { copy(lockTtl = on) }
+    val ttlProblem get() = g.ttlProblem
     fun setVpnKillSwitch(on: Boolean) = g.settings.update { copy(vpnKillSwitch = on) }
     /** Returns false if [name] is not a valid interface name. */
     fun setVpnInterface(name: String): Boolean {
