@@ -347,6 +347,7 @@ object Strings {
         "Kein Root-Zugriff" to "No root access",
         "Der Hotspot wurde nicht gestartet. Dein Gerät unterstützt diese Einstellung vielleicht nicht." to "The hotspot did not start. Your device may not support this setting.",
         "Die Einstellungen werden über den Android-Befehl „cmd wifi start-softap“ gesetzt (Root). Welche Sicherheit und welche Bänder gehen, bestimmt dein Gerät: Enhanced Open (OWE) braucht Android 13+ und Unterstützung von Chip und Hersteller – wird es nicht unterstützt, lässt sich das nicht erzwingen, und Android meldet einen Fehler. 5 und 6 GHz sind nicht überall und nicht in jedem Land erlaubt." to "Settings are applied with Android's “cmd wifi start-softap” command (root). Which security types and bands work is up to your device: Enhanced Open (OWE) needs Android 13+ and support from the chip and manufacturer – if it is not supported it cannot be forced, and Android reports an error. 5 and 6 GHz are not available everywhere or in every country.",
+        "zufällig" to "random",
         "TTL auf 64 sperren" to "Lock TTL to 64",
         "Hotspot-Verkehr sieht aus wie vom Telefon (gegen Tethering-Erkennung)" to "Hotspot traffic looks like it comes from the phone (against tethering detection)",
         "Kernel unterstützt TTL-Regel nicht (xt_TTL fehlt)" to "Kernel does not support the TTL rule (xt_TTL missing)",

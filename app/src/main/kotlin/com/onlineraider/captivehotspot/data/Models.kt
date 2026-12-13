@@ -148,8 +148,15 @@ data class Device(
     val dataLimitMb: Int = -1, // -1 = use global default, 0 = unlimited
     val timeLimitMin: Int = -1,
     val vpn: Int = -1,         // -1 = inherit, 0 = direct, 1 = through the VPN
+    val hostname: String? = null, // name the device announces via DHCP
+    val autoName: String? = null, // guess from the browser's User-Agent
 ) {
-    val displayName: String get() = name?.takeIf { it.isNotBlank() } ?: "Unbekanntes Gerät"
+    /** Name set by the admin > DHCP hostname > browser guess. */
+    val displayName: String get() =
+        name?.takeIf { it.isNotBlank() } ?: hostname ?: autoName ?: "Unbekanntes Gerät"
+
+    /** Randomized ("private") MAC: the locally administered bit is set. Such a MAC can change. */
+    val privateMac: Boolean get() = mac.length >= 2 && ((mac.substring(0, 2).toIntOrNull(16) ?: 0) and 2) != 0
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("mac", mac)
@@ -166,6 +173,8 @@ data class Device(
         put("dataLimitMb", dataLimitMb)
         put("timeLimitMin", timeLimitMin)
         put("vpn", vpn)
+        put("hostname", hostname ?: JSONObject.NULL)
+        put("autoName", autoName ?: JSONObject.NULL)
     }
 
     companion object {
@@ -187,6 +196,8 @@ data class Device(
                 dataLimitMb = o.optInt("dataLimitMb", -1),
                 timeLimitMin = o.optInt("timeLimitMin", -1),
                 vpn = o.optInt("vpn", -1),
+                hostname = o.optStringOrNull("hostname"),
+                autoName = o.optStringOrNull("autoName"),
             )
         }
     }

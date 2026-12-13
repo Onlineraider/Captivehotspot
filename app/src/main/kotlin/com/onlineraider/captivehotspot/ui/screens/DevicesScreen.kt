@@ -86,7 +86,7 @@ fun DevicesScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                         (if (settings.vpnEnabled && vm.vpnFor(d)) " · VPN" else "")
                     ListRow(
                         headline = d.displayName,
-                        supporting = "${d.mac} · $ipText",
+                        supporting = "${d.mac}${if (d.privateMac) " (" + Strings.tr("zufällig") + ")" else ""} · $ipText",
                         icon = deviceIcon(d.type),
                         shape = stackedShape(i, sorted.size),
                         dimmed = !online,

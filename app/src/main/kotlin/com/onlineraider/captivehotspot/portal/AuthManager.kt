@@ -202,15 +202,20 @@ class AuthManager(private val g: AppGraph) {
     fun noteClient(client: ClientInfo) {
         val mac = client.mac ?: return
         val now = System.currentTimeMillis()
-        val guess = guess(client.userAgent)
+        val guess = guess(client.userAgent)?.let { (n, t) -> (androidModel(client.userAgent) ?: n) to t }
         val cur = g.devices.get(mac)
-        if (cur != null && cur.ip == client.ip && now - cur.lastSeen < 15_000 && (cur.name != null || guess == null)) return
+        if (cur != null && cur.ip == client.ip && now - cur.lastSeen < 15_000 && (cur.autoName != null || guess == null)) return
         g.devices.upsert(mac, now) {
             var d = it.copy(ip = client.ip, lastSeen = now)
-            if (d.name == null && guess != null) d = d.copy(name = guess.first, type = guess.second)
+            if (d.autoName == null && guess != null) d = d.copy(autoName = guess.first, type = guess.second)
             d
         }
     }
+
+    /** Device model from an Android User-Agent ("Linux; Android 14; SM-S918B"), unless it is the reduced "K". */
+    private fun androidModel(ua: String?): String? =
+        ua?.let { Regex("""Android [\d.]+; ([^;)]+)""").find(it)?.groupValues?.get(1)?.trim() }
+            ?.takeIf { it.length >= 3 && !it.equals("K", true) }
 
     private fun guess(ua: String?): Pair<String, DeviceType>? {
         if (ua == null) return null

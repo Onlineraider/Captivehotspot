@@ -19,6 +19,7 @@ import com.onlineraider.captivehotspot.Ports
 import com.onlineraider.captivehotspot.R
 import com.onlineraider.captivehotspot.data.Policy
 import com.onlineraider.captivehotspot.root.ClientScanner
+import com.onlineraider.captivehotspot.root.HostnameScanner
 import com.onlineraider.captivehotspot.root.HotspotDetector
 import com.onlineraider.captivehotspot.root.NetworkRuleManager
 import com.onlineraider.captivehotspot.root.OffloadControl
@@ -138,6 +139,8 @@ class CaptivePortalService : Service() {
         withContext(NonCancellable) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
     }
 
+    private var lastHostScan = 0L
+
     private suspend fun tick(lastVerifyIn: Long): Long {
         var lastVerify = lastVerifyIn
         val s = g.settings.value
@@ -173,6 +176,13 @@ class CaptivePortalService : Service() {
             val cur = g.devices.get(n.mac)
             if (cur == null || cur.ip != n.ip || now - cur.lastSeen > 15_000) {
                 g.devices.upsert(n.mac, now) { it.copy(ip = n.ip, lastSeen = now) }
+            }
+        }
+        // Device names from DHCP (what Android's own hotspot list shows), every ~20 s
+        if (scan.isNotEmpty() && now - lastHostScan > 20_000) {
+            lastHostScan = now
+            for ((mac, h) in HostnameScanner.scan()) {
+                if (g.devices.get(mac)?.hostname != h) g.devices.update(mac) { it.copy(hostname = h) }
             }
         }
         // session timeouts
