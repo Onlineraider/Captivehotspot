@@ -43,6 +43,15 @@ class SettingsRepository(context: Context) {
             limitPeriod = runCatching { LimitPeriod.valueOf(prefs.getString("limitPeriod", "")!!) }.getOrDefault(d.limitPeriod),
             limitCustomHours = prefs.getInt("limitCustomHours", d.limitCustomHours),
             limitBinding = runCatching { LimitBinding.valueOf(prefs.getString("limitBinding", "")!!) }.getOrDefault(d.limitBinding),
+            webLogEnabled = prefs.getBoolean("webLogEnabled", d.webLogEnabled),
+            webLogRetentionDays = prefs.getInt("webLogRetentionDays", d.webLogRetentionDays),
+            webFilterEnabled = prefs.getBoolean("webFilterEnabled", d.webFilterEnabled),
+            blockEncryptedDns = prefs.getBoolean("blockEncryptedDns", d.blockEncryptedDns),
+            customRules = prefs.getString("customRules", d.customRules)!!,
+            filterLists = runCatching {
+                val arr = org.json.JSONArray(prefs.getString("filterLists", "[]")!!)
+                (0 until arr.length()).map { FilterList.fromJson(arr.getJSONObject(it)) }
+            }.getOrDefault(emptyList()),
         )
     }
 
@@ -73,6 +82,12 @@ class SettingsRepository(context: Context) {
             .putString("limitPeriod", s.limitPeriod.name)
             .putInt("limitCustomHours", s.limitCustomHours)
             .putString("limitBinding", s.limitBinding.name)
+            .putBoolean("webLogEnabled", s.webLogEnabled)
+            .putInt("webLogRetentionDays", s.webLogRetentionDays)
+            .putBoolean("webFilterEnabled", s.webFilterEnabled)
+            .putBoolean("blockEncryptedDns", s.blockEncryptedDns)
+            .putString("customRules", s.customRules)
+            .putString("filterLists", org.json.JSONArray(s.filterLists.map { it.toJson() }).toString())
             .apply()
     }
 

@@ -87,7 +87,7 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             return resp
         }
         if (path == "/" || path == "/index.html") {
-            return text(ok, "text/html; charset=utf-8", PortalPages.defaultPage(cfg, lang))
+            return text(ok, "text/html; charset=utf-8", PortalPages.defaultPage(cfg, lang, g.settings.value.webLogEnabled))
         }
         return redirectToPortal(session, loopback)
     }
@@ -167,6 +167,7 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             put("mode", cfg.mode.name.lowercase())
             put("title", com.onlineraider.captivehotspot.data.PortalDefaults.titleFor(cfg.title, client.lang))
             put("lang", client.lang)
+            put("webLog", s.webLogEnabled)
             put("greeting", cfg.greeting)
             put("accent", cfg.color.hex)
             put("methods", PortalPages.methodsJson(cfg))

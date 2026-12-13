@@ -1,5 +1,6 @@
 package com.onlineraider.captivehotspot.ui.screens
 
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.foundation.layout.height
 import com.onlineraider.captivehotspot.ui.components.SectionHeader
 import com.onlineraider.captivehotspot.Strings
@@ -61,7 +62,7 @@ private val TIMEOUTS = listOf(
 )
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, onOpenWebFilter: () -> Unit, modifier: Modifier = Modifier) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val root by vm.rootStatus.collectAsStateWithLifecycle()
     val portal by vm.portal.collectAsStateWithLifecycle()
@@ -137,6 +138,21 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
             ListRow("Sitzungs-Timeout", timeoutText, Icons.Rounded.Timer, stackedShape(2, 3), onClick = { timeoutDialog = true }) {
                 Icon(Icons.Rounded.ChevronRight, null)
             }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SectionHeader("Sicherheit")
+            Spacer(Modifier.height(4.dp))
+            ListRow(
+                "Web-Filter & Aktivität",
+                when {
+                    settings.webFilterEnabled && settings.webLogEnabled -> "Filter und Protokoll aktiv"
+                    settings.webFilterEnabled -> "Filter aktiv"
+                    settings.webLogEnabled -> "Protokoll aktiv"
+                    else -> "Aus"
+                },
+                Icons.Rounded.Shield, stackedShape(0, 1), onClick = onOpenWebFilter,
+            ) { Icon(Icons.Rounded.ChevronRight, null) }
         }
 
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)

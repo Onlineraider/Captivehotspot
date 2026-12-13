@@ -84,6 +84,7 @@ class CaptivePortalService : Service() {
                 return
             }
             if (g.settings.value.disableOffload) OffloadControl.disable(g.settings)
+            g.filter.rebuild()
             val err = g.host.acquireWeb()
             if (err != null) {
                 fail(err)
@@ -118,6 +119,7 @@ class CaptivePortalService : Service() {
                 g.hotspot = null
                 g.ipToMac.clear()
                 g.devices.flush()
+                g.webLog.flush()
                 g.accounts.flush()
                 g.limits.flush()
                 lastTick = 0L
@@ -175,6 +177,10 @@ class CaptivePortalService : Service() {
                 g.devices.update(d.mac) { it.copy(authenticated = false, authMethod = null, authUser = null) }
             }
         }
+        // Web filter / domain log: send logged-in clients' DNS through our server only while needed.
+        g.rules.setDnsRedirect(s.webFilterEnabled || s.webLogEnabled, s.webFilterEnabled && s.blockEncryptedDns)
+        g.filter.autoUpdate(now)
+        if (s.webLogEnabled) g.webLog.prune(s.webLogRetentionDays, now)
         val ipByMac = scan.associate { it.mac to it.ip }
         val desired = HashMap<String, String>()
         for (d in g.devices.all()) {

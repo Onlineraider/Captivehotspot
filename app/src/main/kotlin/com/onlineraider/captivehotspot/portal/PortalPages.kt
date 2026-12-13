@@ -26,12 +26,13 @@ object PortalPages {
         put("approval", cfg.approvalRequired)
     }
 
-    fun defaultPage(cfg: PortalConfig, lang: String = "de"): String {
+    fun defaultPage(cfg: PortalConfig, lang: String = "de", logging: Boolean = false): String {
         val title = com.onlineraider.captivehotspot.data.PortalDefaults.titleFor(cfg.title, lang)
         val greeting = cfg.greeting
         val clientCfg = JSONObject().apply {
             put("methods", methodsJson(cfg))
             put("greeting", greeting)
+            put("logging", logging)
         }.toString().replace("<", "\\u003c")
         return TEMPLATE
             .replace("%%TITLE%%", esc(title))
@@ -108,16 +109,19 @@ textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
 <div class="note" id="pendingNote" hidden></div>
 <p class="err" id="err" role="alert"></p>
 <div class="ok" id="ok" hidden><div class="tick">&#10003;</div><h1 id="okTitle">Du bist verbunden</h1><p class="greet" id="okText">Du kannst dieses Fenster schließen und das Internet nutzen.</p><div class="usage" id="usage" hidden></div></div>
+<p class="note" id="logNote" hidden></p>
 </main>
 <script>
 var CFG = %%CFG%%;
 var L = (navigator.language || 'de').toLowerCase().indexOf('de') === 0 ? 'de' : 'en';
 var T = {
   de:{connect:'Verbinden',code:'Zugangscode',user:'Benutzername',pass:'Passwort',mail:'E-Mail (optional)',reg:'Registrieren',toReg:'Neu hier? Registrieren',back:'Zurück zur Anmeldung',ok:'Du bist verbunden',okText:'Du kannst dieses Fenster schließen und das Internet nutzen.',
+      logNote:'Aus Sicherheitsgründen werden die aufgerufenen Domains (Websites) protokolliert.',
       pending:'Registrierung gespeichert. Ein Administrator muss dein Konto noch freigeben.',net:'Netzwerkfehler. Bitte erneut versuchen.',preview:'Vorschau',
       regMsg:'Bewerbungstext',regMsgHint:'Warum möchtest du Zugang? (z. B. Name, Zimmer, Anlass)',applied:'Bewerbung gesendet. Sobald ein Administrator sie annimmt, bist du automatisch verbunden.',
       appPending:'Deine Registrierung wird geprüft. Diese Seite aktualisiert sich automatisch.',appRejected:'Deine Registrierung wurde abgelehnt.',dataLbl:'Datenvolumen',timeLbl:'Zeit',left:'übrig',resets:'Zurückgesetzt am',limitHit:'Limit erreicht'},
   en:{connect:'Connect',code:'Access code',user:'Username',pass:'Password',mail:'Email (optional)',reg:'Register',toReg:'New here? Register',back:'Back to sign in',ok:'You are connected',okText:'You can close this window and use the internet.',
+      logNote:'For security reasons the domains (websites) you visit are logged.',
       pending:'Registration saved. An administrator still has to approve your account.',net:'Network error. Please try again.',preview:'Preview',
       regMsg:'Application text',regMsgHint:'Why do you need access? (e.g. name, room, occasion)',applied:'Application sent. You will be connected automatically once an administrator accepts it.',
       appPending:'Your registration is being reviewed. This page updates automatically.',appRejected:'Your registration was declined.',dataLbl:'Data',timeLbl:'Time',left:'left',resets:'Resets on',limitHit:'Limit reached'}
@@ -130,6 +134,7 @@ byId('go').textContent=T.connect;byId('regGo').textContent=T.reg;byId('toReg').t
 byId('lblRMsg').textContent=T.regMsg;byId('rMsg').placeholder=T.regMsgHint;
 byId('okTitle').textContent=T.ok;byId('okText').textContent=T.okText;byId('previewBadge').textContent=T.preview;
 var M = CFG.methods;
+if(CFG.logging){ byId('logNote').textContent=T.logNote; show(byId('logNote'),true); }
 if(!CFG.greeting){ if(L==='de'){ byId('greet').textContent = M.open ? 'Tippe auf „Verbinden“, um das WLAN zu nutzen.' : 'Bitte melde dich an, um das Internet zu nutzen.'; } else { byId('greet').textContent = M.open ? 'Tap “Connect” to use the Wi-Fi.' : 'Please sign in to use the internet.'; } }
 show(byId('codeBox'), M.code); show(byId('userBox'), M.account); show(byId('toReg'), M.register); show(byId('msgBox'), M.approval);
 function api(path, body){

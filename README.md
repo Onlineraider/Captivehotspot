@@ -6,6 +6,7 @@ Built with Kotlin, Jetpack Compose (Material 3 Expressive), libsu and NanoHTTPD.
 
 * Concept / spec: [`docs/spec/backend.md`](docs/spec/backend.md), [`docs/spec/Ui.md`](docs/spec/Ui.md)
 * Authentication design: [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md)
+* **Web filter & activity** (DNS-based domain log, uBlock/hosts filter lists): [`docs/WEBFILTER.md`](docs/WEBFILTER.md)
 * **Build your own portal site** (API, theming, limits, applications): [`docs/CUSTOM_PORTAL.md`](docs/CUSTOM_PORTAL.md)
 
 ## How it works

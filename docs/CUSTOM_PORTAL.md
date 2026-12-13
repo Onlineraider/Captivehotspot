@@ -54,6 +54,7 @@ readable) and `message` (German, ready to show).
 * `methods` tells you which forms to show. `open:true` = nothing configured, an empty login succeeds.
 * `methods.approval`: registration must be accepted by the admin → show an application text field (`message`).
 * `registration`: `none | pending | approved | rejected` for this device (see §5).
+* `webLog`: `true` while the admin logs visited domains – show a notice to your visitors.
 * `expiresAt`: epoch **seconds** when the session ends, or `null`.
 
 ### `POST /api/login`

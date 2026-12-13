@@ -46,6 +46,8 @@ class AppGraph(val app: Application) {
     val rules = NetworkRuleManager()
     val limits = LimitManager(this)
     val auth = AuthManager(this)
+    val filter = com.onlineraider.captivehotspot.data.WebFilter(app, settings, scope)
+    val webLog = com.onlineraider.captivehotspot.data.WebLog(File(app.filesDir, "weblog.jsonl"), scope)
     val host = PortalServerHost(this)
     val state = MutableStateFlow(PortalState())
 

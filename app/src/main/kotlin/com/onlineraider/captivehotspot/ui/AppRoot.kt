@@ -58,6 +58,8 @@ import com.onlineraider.captivehotspot.ui.screens.PortalDesignScreen
 import com.onlineraider.captivehotspot.ui.screens.PreviewScreen
 import com.onlineraider.captivehotspot.ui.screens.SettingsScreen
 import com.onlineraider.captivehotspot.ui.screens.StartScreen
+import com.onlineraider.captivehotspot.ui.screens.WebActivityScreen
+import com.onlineraider.captivehotspot.ui.screens.WebFilterScreen
 
 enum class Screen(val title: String) {
     Start("Captive Portal"),
@@ -66,6 +68,8 @@ enum class Screen(val title: String) {
     Settings("Einstellungen"),
     Accounts("Zugang & Konten"),
     Limits("Limits"),
+    WebFilter("Web-Filter"),
+    WebActivity("Web-Aktivität"),
     Preview("Vorschau"),
 }
 
@@ -119,9 +123,9 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         Screen.Start -> Screen.Start
         Screen.Devices -> Screen.Devices
         Screen.Design, Screen.Preview -> Screen.Design
-        Screen.Settings, Screen.Accounts, Screen.Limits -> Screen.Settings
+        Screen.Settings, Screen.Accounts, Screen.Limits, Screen.WebFilter, Screen.WebActivity -> Screen.Settings
     }
-    val showNav = current != Screen.Preview && current != Screen.Accounts && current != Screen.Limits
+    val showNav = current == Screen.Start || current == Screen.Devices || current == Screen.Design || current == Screen.Settings
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -169,9 +173,11 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                         previewError = vm.startPreview(draft)
                         push(Screen.Preview)
                     })
-                    Screen.Settings -> SettingsScreen(vm, onOpenAccounts = { push(Screen.Accounts) }, onOpenLimits = { push(Screen.Limits) })
+                    Screen.Settings -> SettingsScreen(vm, onOpenAccounts = { push(Screen.Accounts) }, onOpenLimits = { push(Screen.Limits) }, onOpenWebFilter = { push(Screen.WebFilter) })
                     Screen.Accounts -> AccountsScreen(vm)
                     Screen.Limits -> LimitsScreen(vm)
+                    Screen.WebFilter -> WebFilterScreen(vm, onOpenActivity = { push(Screen.WebActivity) })
+                    Screen.WebActivity -> WebActivityScreen(vm, onOpenFilter = { push(Screen.WebFilter) })
                     Screen.Preview -> PreviewScreen(previewError)
                 }
             }

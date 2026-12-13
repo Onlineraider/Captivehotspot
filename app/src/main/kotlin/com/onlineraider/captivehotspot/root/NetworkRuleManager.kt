@@ -27,6 +27,10 @@ class NetworkRuleManager {
     private var useMac = true
     private val lastBytes = HashMap<String, Long>() // mac -> bytes of the current rule pair at last poll
 
+    // Web filter / log: also send the DNS (and optionally block DoT) of already logged-in clients through us.
+    private var dnsRedirect = false
+    private var blockDot = false
+
     @Volatile var applied: Applied? = null
         private set
     @Volatile var lastError: String? = null
@@ -66,6 +70,7 @@ class NetworkRuleManager {
             $IPT -N CPH_IN
             $IPT -A CPH_IN -p tcp --dport $httpPort -j ACCEPT
             $IPT -A CPH_IN -p udp --dport $dnsPort -j ACCEPT
+            $IPT -A CPH_IN -p tcp --dport $dnsPort -j ACCEPT
             $IPT -I INPUT 1 -i $i -j CPH_IN
             $IPT -N CPH_OUT
             $IPT -I FORWARD 1 -o $i -j CPH_OUT
@@ -121,6 +126,16 @@ class NetworkRuleManager {
             applied = null
         }
         ok
+    }
+
+    /** Turns DNS redirection for logged-in clients on/off (web filter or log); re-writes existing rules. */
+    suspend fun setDnsRedirect(on: Boolean, blockEncrypted: Boolean) = mutex.withLock {
+        val dot = on && blockEncrypted
+        if (on == dnsRedirect && dot == blockDot) return@withLock
+        dnsRedirect = on
+        blockDot = dot
+        if (applied == null || whitelist.isEmpty()) return@withLock
+        RootShell.run(whitelist.flatMap { (mac, ip) -> revokeCmds(mac, ip) + allowCmds(mac, ip) })
     }
 
     /** Adds [mac]/[ip] to the whitelist chains. */
@@ -227,6 +242,19 @@ class NetworkRuleManager {
         if (useMac) {
             cmds += "$IP6T -C CPH_FWD6 -m mac --mac-source $mac -j RETURN 2>/dev/null || $IP6T -I CPH_FWD6 1 -m mac --mac-source $mac -j RETURN 2>/dev/null; true"
         }
+        if (dnsRedirect) {
+            val dp = applied?.dnsPort ?: 0
+            for (proto in listOf("udp", "tcp")) {
+                val r = "-s $ip $m -p $proto --dport 53 -j REDIRECT --to-ports $dp"
+                cmds += "$IPT -t nat -C CPH_PRE $r 2>/dev/null || $IPT -t nat -I CPH_PRE 1 $r"
+            }
+            if (blockDot) {
+                for ((proto, rej) in listOf("tcp" to "tcp-reset", "udp" to "icmp-port-unreachable")) {
+                    val r = "-s $ip $m -p $proto --dport 853 -j REJECT --reject-with $rej"
+                    cmds += "$IPT -C CPH_FWD $r 2>/dev/null || $IPT -I CPH_FWD 1 $r"
+                }
+            }
+        }
         return cmds
     }
 
@@ -240,6 +268,12 @@ class NetworkRuleManager {
         if (useMac) {
             cmds += "while $IP6T -D CPH_FWD6 -m mac --mac-source $mac -j RETURN 2>/dev/null; do :; done; true"
         }
+        val dp = applied?.dnsPort ?: 0
+        for (proto in listOf("udp", "tcp")) {
+            cmds += "while $IPT -t nat -D CPH_PRE -s $ip $m -p $proto --dport 53 -j REDIRECT --to-ports $dp 2>/dev/null; do :; done"
+        }
+        cmds += "while $IPT -D CPH_FWD -s $ip $m -p tcp --dport 853 -j REJECT --reject-with tcp-reset 2>/dev/null; do :; done"
+        cmds += "while $IPT -D CPH_FWD -s $ip $m -p udp --dport 853 -j REJECT --reject-with icmp-port-unreachable 2>/dev/null; do :; done"
         return cmds
     }
 

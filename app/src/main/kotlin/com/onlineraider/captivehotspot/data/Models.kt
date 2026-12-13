@@ -43,7 +43,34 @@ data class PortalSettings(
     val limitPeriod: LimitPeriod = LimitPeriod.DAILY,
     val limitCustomHours: Int = 24,
     val limitBinding: LimitBinding = LimitBinding.MAC,
+    val webLogEnabled: Boolean = false,      // log the domains guests look up
+    val webLogRetentionDays: Int = 7,
+    val webFilterEnabled: Boolean = false,   // block domains from filter lists / custom rules
+    val blockEncryptedDns: Boolean = true,   // keep clients from bypassing the filter via DoT/DoH
+    val customRules: String = "",
+    val filterLists: List<FilterList> = emptyList(),
 )
+
+/** A subscribed filter list (Adblock/uBlock syntax or hosts file), stored on disk by [id]. */
+data class FilterList(
+    val id: String,
+    val name: String,
+    val url: String,
+    val enabled: Boolean = true,
+    val updatedAt: Long = 0L,
+    val ruleCount: Int = 0,
+    val error: String? = null,
+) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("url", url).put("enabled", enabled)
+        .put("updatedAt", updatedAt).put("ruleCount", ruleCount).put("error", error ?: JSONObject.NULL)
+
+    companion object {
+        fun fromJson(o: JSONObject) = FilterList(
+            o.getString("id"), o.getString("name"), o.getString("url"), o.optBoolean("enabled", true),
+            o.optLong("updatedAt"), o.optInt("ruleCount"), if (o.isNull("error")) null else o.optString("error"),
+        )
+    }
+}
 
 /** The subset of settings that decides what clients see; also used for live previews. */
 data class PortalConfig(

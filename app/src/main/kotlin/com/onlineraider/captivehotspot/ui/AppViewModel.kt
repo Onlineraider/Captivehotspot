@@ -235,6 +235,57 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val usageRecords = g.limits.records
 
+    // ------------------------------------------------------------ web filter & domain log
+
+    fun setWebLog(on: Boolean) = g.settings.update { copy(webLogEnabled = on) }
+    fun setWebFilter(on: Boolean) { g.settings.update { copy(webFilterEnabled = on) }; g.filter.rebuildAsync() }
+    fun setLogRetention(days: Int) = g.settings.update { copy(webLogRetentionDays = days) }
+    fun setBlockEncryptedDns(on: Boolean) { g.settings.update { copy(blockEncryptedDns = on) }; g.filter.rebuildAsync() }
+    fun saveCustomRules(text: String) {
+        g.settings.update { copy(customRules = text.trim()) }
+        g.filter.rebuildAsync()
+        say("Regeln gespeichert.")
+    }
+    fun addFilterList(name: String, url: String): String? = g.filter.add(name, url)
+    fun removeFilterList(id: String) = g.filter.remove(id)
+    fun setFilterListEnabled(id: String, on: Boolean) = g.filter.setEnabled(id, on)
+    fun updateFilterList(id: String) {
+        viewModelScope.launch { say(g.filter.download(id) ?: "Liste aktualisiert.") }
+    }
+    fun updateAllFilterLists() {
+        viewModelScope.launch {
+            val errors = g.settings.value.filterLists.filter { it.enabled }.mapNotNull { g.filter.download(it.id) }
+            say(if (errors.isEmpty()) "Listen aktualisiert." else errors.first())
+        }
+    }
+
+    fun webEntries(limit: Int, text: String, blockedOnly: Boolean, mac: String?) = g.webLog.query(limit, text, blockedOnly, mac)
+    fun webLogSize() = g.webLog.count()
+    fun clearWebLog() { g.webLog.clear(); say("Protokoll gelöscht.") }
+    fun deviceName(mac: String): String = g.devices.get(mac)?.displayName ?: mac
+
+    /** Adds `||domain^` (or the exception `@@||domain^`) to the custom rules, replacing the opposite rule. */
+    fun setDomainRule(domain: String, block: Boolean) {
+        val add = (if (block) "||" else "@@||") + domain + "^"
+        val drop = (if (block) "@@||" else "||") + domain + "^"
+        val lines = g.settings.value.customRules.lines().map { it.trim() }.filter { it.isNotEmpty() && it != drop && it != add }
+        g.settings.update { copy(customRules = (lines + add).joinToString("\n")) }
+        g.filter.rebuildAsync()
+        say(if (block) Strings.trf("%s wird blockiert.", domain) else Strings.trf("%s ist erlaubt.", domain))
+    }
+    fun isDomainBlocked(domain: String) = g.filter.isBlocked(domain)
+
+    fun webLogCsv(): String {
+        val df = DateFormat.getDateTimeInstance()
+        val sb = StringBuilder("time,device,mac,ip,domain,type,blocked\n")
+        for (e in g.webLog.all()) {
+            sb.append(df.format(Date(e.t)).replace(",", " ")).append(',').append(deviceName(e.mac).replace(",", " ")).append(',')
+                .append(e.mac).append(',').append(e.ip).append(',').append(e.domain).append(',').append(e.type).append(',')
+                .append(if (e.blocked) "yes" else "no").append('\n')
+        }
+        return sb.toString()
+    }
+
     fun deviceStatus(d: com.onlineraider.captivehotspot.data.Device): String {
         val now = System.currentTimeMillis()
         val active = com.onlineraider.captivehotspot.data.Policy.isActive(d, g.settings.value, now)
