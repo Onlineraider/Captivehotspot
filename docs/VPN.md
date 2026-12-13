@@ -1,30 +1,30 @@
-# VPN-Weiterleitung (VPN Tether)
+# VPN routing (VPN tether)
 
-Leitet den Hotspot-Verkehr einzelner Clients durch das VPN des Telefons. Die Entscheidung kann pro Gerät (MAC), pro Konto oder global getroffen werden.
+Sends the hotspot traffic of selected clients through the phone's VPN. You decide per device (MAC), per account or globally.
 
-## Voraussetzungen
-- Root und ein aktives VPN auf dem Telefon, das eine Schnittstelle `tun`, `wg`, `ppp` oder `tap` anlegt.
-- Unter *Einstellungen → Sicherheit → VPN-Weiterleitung* einschalten.
+## Requirements
+* Root and an active VPN on the phone that creates a `tun`, `wg`, `ppp` or `tap` interface.
+* Switch it on under *More → Settings → Security → VPN routing*.
 
-## Wer geht durchs VPN? (Rangfolge)
-1. **Gerät** (Gerätedetails: Standard / VPN / Direkt)
-2. **Konto** des angemeldeten Nutzers (nur Konten mit Benutzername)
-3. **Globaler Standard** (Direkt oder VPN)
+## Who goes through the VPN? (precedence)
+1. **Device** (device details: Default / VPN / Direct)
+2. **Account** of the logged-in user (accounts with a username only)
+3. **Global default** (Direct or VPN)
 
-## Technik
-- Pro Client eine `ip rule` (Pref 20400, `from <ip> iif <hotspot> lookup <VPN-Tabelle>`).
-- **Kill Switch** (Pref 20401, `prohibit`): ohne VPN kein Verkehr, kein Leak ins normale Netz.
-- NAT/Forward-Regeln nur für diesen Client, DNS wird durch den Tunnel aufgelöst, IPv6 wird für VPN-Clients blockiert.
-- Datenlimits und Webfilter funktionieren weiter.
+## How it works
+* One `ip rule` per client (pref 20400, `from <ip> iif <hotspot> lookup <VPN table>`).
+* **Kill switch** (pref 20401, `prohibit`): without a running VPN the client gets no internet, so nothing leaks onto the normal connection. It can be turned off.
+* Forward/NAT rules only for that client; its DNS is resolved through the tunnel; IPv6 is blocked for VPN clients so nothing bypasses the VPN.
+* Data/time limits and the web filter keep working.
 
-## Kompatibilität mit „VPN Tether" (Magisk, narakai/magisk-vpn-tether)
-- Feature **aus**: das Modul wird nicht angefasst und läuft normal weiter.
-- Feature **an**: die App schaltet das Modul ab (`vpn-tether.sh off`), weil es sonst *alle* Clients durchs VPN schickt, und schaltet es wieder an, wenn das Feature oder der Dienst beendet wird. Den Action-Button des Moduls währenddessen nicht benutzen.
-- Das `TUN=` aus `/data/adb/vpn-tether.conf` wird als VPN-Schnittstelle übernommen, sonst Auto-Erkennung oder manuelle Angabe.
+## Compatibility with the "VPN Tether" Magisk module (narakai/magisk-vpn-tether)
+* Feature **off**: the module is left alone and works as usual.
+* Feature **on**: the app switches the module off (`vpn-tether.sh off`), because it would send *all* clients through the VPN, and switches it back on when the feature is disabled or the service stops. Do not use the module's Action button meanwhile.
+* `TUN=` from `/data/adb/vpn-tether.conf` is used as the VPN interface; otherwise it is detected automatically or you set it by hand.
 
-## Hinweise
-- Nicht auf einem Gerät getestet; nur Build-geprüft (CI).
-- Manche Kernel brauchen `rp_filter` gelockert. Beachte die Nutzungsbedingungen deines VPN-Anbieters.
+## Lock TTL to 64
+*More → Settings → Network*. Sets the TTL (IPv4) / hop limit (IPv6) of packets entering from the hotspot to 65, so they leave the phone with 64, the same as the phone's own traffic. This only defeats TTL-based tethering detection. It needs kernel support (`xt_TTL` / `xt_HL`); if it is missing, the app shows a warning. The rules carry the comment `cphttl` and are removed when the service stops. Your carrier's terms may forbid tethering regardless.
 
-## TTL auf 64 sperren
-Einstellungen → Netzwerk. Setzt TTL (IPv4) bzw. Hop Limit (IPv6) von Hotspot-Paketen beim Eintritt auf 65, nach dem Weiterleiten sind es 64 – wie bei Paketen des Telefons selbst. Braucht Kernel-Unterstützung (`xt_TTL`/`xt_HL`); fehlt sie, zeigt die App eine Warnung. Regeln tragen den Kommentar `cphttl` und werden beim Stoppen entfernt.
+## Notes
+* Not tested on a real device yet; only compile-checked by CI.
+* Some kernels need `rp_filter` relaxed. Check your VPN provider's terms of use.

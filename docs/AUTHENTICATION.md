@@ -22,15 +22,15 @@ A successful login stores the device (keyed by **MAC**), and adds `MAC + current
 | Setting (app)                                  | Effect on `/api/login`                                   |
 |------------------------------------------------|----------------------------------------------------------|
 | nothing enabled                                | **open**: an empty login request is accepted (click-through) |
-| *Zugangscode erforderlich* (Portal-Design)     | `code` must equal the access code                         |
-| *Benutzerkonten aktivieren* (Einstellungen → Zugangsdaten) | `username` + `password` must match an approved account |
+| *Access code required* (More → Access & accounts)     | `code` must equal the access code                         |
+| *Enable user accounts* (More → Access & accounts) | `username` + `password` must match an approved account |
 | both enabled                                   | either one is sufficient                                  |
-| *Registrierung über Portal erlauben*           | `/api/register` is open to clients                        |
-| *Automatisch freigeben* (off = application mode) | on: registered records are approved and the client is logged in immediately; off: the registration is an **application** (optional `message` text) that an admin accepts or rejects in the app |
-| Limits (*Mehr → Limits*)                       | login is refused with `limit_reached` while a data/time quota is used up |
+| *Allow registration via portal*           | `/api/register` is open to clients                        |
+| *Auto-approve* (off = application mode) | on: registered records are approved and the client is logged in immediately; off: the registration is an **application** (optional `message` text) that an admin accepts or rejects in the app |
+| Limits (*More → Limits*)                       | login is refused with `limit_reached` while a data/time quota is used up |
 | Blacklist (device or username)                 | no access at all, regardless of method or limits |
 
-The **access code** is configured under *Mehr → Zugang & Konten* (not on the design page).
+The **access code** is configured under *More → Access & accounts* (not on the design page).
 Full API, limits, applications and theming for custom pages: [`CUSTOM_PORTAL.md`](CUSTOM_PORTAL.md).
 
 ## 3. Storage and security
@@ -42,7 +42,7 @@ Full API, limits, applications and theming for custom pages: [`CUSTOM_PORTAL.md`
   Every registration counts as an attempt as well.
 * Only hotspot clients (and the app itself via loopback for the preview) can reach the portal server.
 * Input limits: request bodies ≤ 16 KB, ≤ 16 extra fields, values ≤ 256 chars.
-* Sessions can expire (*Sitzungs-Timeout*); manually allowed devices never expire. Devices can be blocked permanently.
+* Sessions can expire (*Session timeout*); manually allowed devices never expire. Devices can be blocked permanently.
 * There is **no TLS interception** by design – clients only ever see the plain-HTTP portal. The portal
   therefore transmits credentials unencrypted over the hotspot's own (WPA2/3-protected) Wi-Fi; use a
   password for the hotspot itself and do not reuse important passwords as portal passwords.
@@ -69,8 +69,8 @@ Body fields (all optional, depending on the active methods): `code`, `username`,
 * other errors: `403 blocked | not_approved`, `429 rate_limited` (`retryAfter` seconds), `400 unknown_device`
 
 ### `POST /api/register`
-Requires *Registrierung über Portal erlauben*. Saves the submitted data as a record in the app
-(Einstellungen → Zugangsdaten) – this is the "ask and save credentials" function for custom pages.
+Requires *Allow registration via portal*. Saves the submitted data as a record in the app
+(*More → Access & accounts*) – this is the "ask and save credentials" function for custom pages.
 
 | field            | meaning                                                                 |
 |------------------|-------------------------------------------------------------------------|
@@ -93,9 +93,9 @@ Advertise it via DHCP option 114 if your tethering stack allows it.
 ## 5. Writing a custom page
 
 1. Create `index.html` (plus any assets) – see `docs/examples/custom-portal/index.html`.
-2. In the app: **Design → Custom Website → Auswählen** and pick the HTML file or a ZIP
+2. In the app: **Design → Custom Website → Select** and pick the HTML file or a ZIP
    (`index.html` at the top level or inside a single top-level folder; ≤ 50 MB, ≤ 2000 files).
-3. Use **Vorschau** to test: the preview runs against the real server, validates codes/passwords
+3. Use **Preview** to test: the preview runs against the real server, validates codes/passwords
    but never opens the firewall and stores nothing.
 4. Pages must use relative URLs / the API above. External resources (CDNs, fonts) are **not reachable**
    before login – bundle everything in the ZIP.

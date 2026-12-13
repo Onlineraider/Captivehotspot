@@ -28,7 +28,7 @@ registration with an optional admin-reviewed application text, themed custom sit
 Not implemented / known limits: no TLS interception (HTTPS before login is rejected or dropped),
 no DHCP option 114 (the RFC 8908 endpoint exists at `/captive-api`).
 eBPF/hardware tethering offload can keep *already established* flows alive after revoking a client;
-enable **Tethering-Offload aus** in the settings if that matters to you (restored on cleanup).
+enable **Tethering offload off** in the settings if that matters to you (restored on cleanup).
 iptables is required (nftables-only devices are not supported).
 
 ## Build
@@ -46,10 +46,10 @@ Local build: `./gradlew assembleDebug` (JDK 17, Android SDK 36).
 
 ## Usage
 
-1. Grant root (Magisk / KernelSU) – *Mehr → Root-Zugriff*.
+1. Grant root (Magisk / KernelSU) – *More → Root access*.
 2. Switch on the Android hotspot.
-3. *Start → Portal starten*. Connected clients appear under *Geräte*; toggle the switch to allow/revoke manually.
-4. Style the page under *Design* (title, greeting, accent) or import your own HTML/ZIP. Access code, accounts and registrations live under *Mehr → Zugang & Konten*, quotas under *Mehr → Limits*.
-5. *Mehr → iptables-Regeln zurücksetzen* removes every rule and stops the service.
+3. *Home → Start portal*. Connected clients appear under *Devices*; toggle the switch to allow/revoke manually.
+4. Style the page under *Design* (title, greeting, accent) or import your own HTML/ZIP. Access code, accounts and registrations live under *More → Access & accounts*, quotas under *More → Limits*.
+5. *More → Reset iptables rules* removes every rule and stops the service.
 
 Android requires a minimum of API 26. Dynamic color is used on Android 12+, otherwise the Coral theme.

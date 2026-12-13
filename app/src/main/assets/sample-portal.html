@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -19,26 +19,26 @@
 <p>{{greeting}}</p>
 
 <div id="login" hidden>
-  <input id="code" placeholder="Zugangscode" hidden>
+  <input id="code" placeholder="Access code" hidden>
   <div id="acct" hidden>
-    <input id="user" placeholder="Benutzername"><input id="pass" type="password" placeholder="Passwort">
+    <input id="user" placeholder="Username"><input id="pass" type="password" placeholder="Password">
   </div>
-  <button id="go">Verbinden</button>
-  <button class="alt" id="showReg" hidden>Registrieren</button>
+  <button id="go">Connect</button>
+  <button class="alt" id="showReg" hidden>Register</button>
 </div>
 
 <div id="reg" hidden>
-  <input id="rUser" placeholder="Benutzername"><input id="rPass" type="password" placeholder="Passwort (min. 6 Zeichen)">
+  <input id="rUser" placeholder="Username"><input id="rPass" type="password" placeholder="Password (min. 6 characters)">
   <input id="rMail" type="email" placeholder="E-Mail"><input id="rName" placeholder="Name">
-  <textarea id="rMsg" placeholder="Bewerbungstext: Warum möchtest du Zugang?" hidden></textarea>
-  <button id="regGo">Registrieren</button>
+  <textarea id="rMsg" placeholder="Application text: why do you want access?" hidden></textarea>
+  <button id="regGo">Register</button>
 </div>
 
-<p class="note" id="pending" hidden>Deine Registrierung wird geprüft. Diese Seite aktualisiert sich automatisch.</p>
+<p class="note" id="pending" hidden>Your registration is being reviewed. This page updates automatically.</p>
 <p class="err" id="err"></p>
 
 <div id="ok" hidden>
-  <h2>&#10003; Du bist verbunden.</h2>
+  <h2>&#10003; You are connected.</h2>
   <div id="usage"></div>
 </div>
 
@@ -55,9 +55,9 @@ const fmtT = s => Math.floor(s/3600) + ' h ' + Math.floor(s%3600/60) + ' min';
 function renderUsage(u) {
   if (!u || !u.enabled) { $('usage').innerHTML = ''; return; }
   let h = '';
-  if (u.data) h += `<p>Daten: ${fmtB(u.data.remainingBytes)} übrig von ${fmtB(u.data.limitBytes)}</p><div class="bar"><i style="width:${100*u.data.usedBytes/u.data.limitBytes}%"></i></div>`;
-  if (u.time) h += `<p>Zeit: ${fmtT(u.time.remainingSeconds)} übrig von ${fmtT(u.time.limitSeconds)}</p><div class="bar"><i style="width:${100*u.time.usedSeconds/u.time.limitSeconds}%"></i></div>`;
-  if (u.resetsAt) h += `<p><small>Zurückgesetzt am ${new Date(u.resetsAt*1000).toLocaleString()}</small></p>`;
+  if (u.data) h += `<p>Data: ${fmtB(u.data.remainingBytes)} left of ${fmtB(u.data.limitBytes)}</p><div class="bar"><i style="width:${100*u.data.usedBytes/u.data.limitBytes}%"></i></div>`;
+  if (u.time) h += `<p>Time: ${fmtT(u.time.remainingSeconds)} left of ${fmtT(u.time.limitSeconds)}</p><div class="bar"><i style="width:${100*u.time.usedSeconds/u.time.limitSeconds}%"></i></div>`;
+  if (u.resetsAt) h += `<p><small>Resets on ${new Date(u.resetsAt*1000).toLocaleString()}</small></p>`;
   $('usage').innerHTML = h;
 }
 

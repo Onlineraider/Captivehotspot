@@ -6,21 +6,21 @@ For the security model see [`AUTHENTICATION.md`](AUTHENTICATION.md).
 
 ## 1. Import
 
-*Design → Captive-Portal-Website → Custom Website → Auswählen* and pick
+*Design → Captive portal website → Custom Website → Select* and pick
 
 * a single `index.html`, or
 * a `.zip` with `index.html` at the top level (or inside one top-level folder); ≤ 50 MB, ≤ 2000 files.
 
 **Everything must be bundled**: before login clients can only reach the phone, so CDNs, web fonts and
 external scripts do not load. Use relative URLs (`style.css`, `img/logo.png`).
-Use **Vorschau** to test – it runs against the real server, validates codes/passwords and shows
+Use **Preview** to test – it runs against the real server, validates codes/passwords and shows
 limits, but never opens the firewall and stores nothing.
-The menu next to *Auswählen* offers a sample template ("Beispielvorlage teilen"); the same file is in
+The menu next to *Select* offers a sample template ("Share sample template"); the same file is in
 [`examples/custom-portal/index.html`](examples/custom-portal/index.html).
 
 ## 2. Title, text and theme
 
-The app's *Portal-Titel*, *Begrüßungstext* and *Farbe* are available to your page:
+The app's *Portal title*, *Greeting text* and the accent color are available to your page:
 
 | Mechanism | Example |
 |---|---|
@@ -28,23 +28,23 @@ The app's *Portal-Titel*, *Begrüßungstext* and *Farbe* are available to your p
 | CSS variables | `<link rel="stylesheet" href="/api/theme.css">` → `--portal-accent`, `--portal-title` |
 | JSON | `GET /api/status` → `title`, `greeting`, `accent` |
 
-The switch **"Titel, Text & Theme für die Website"** (Design screen, custom mode) controls this.
+The switch **"Title, text & theme for the website"** (Design screen, custom mode) controls this.
 *On*: your page receives the values configured in the app. *Off*: it receives the standard title
-("Willkommen im WLAN"), an empty greeting and the standard purple accent, and the fields are hidden –
+("Welcome to the Wi-Fi"), an empty greeting and the standard purple accent, and the fields are hidden –
 useful when your page brings its own branding.
 
 ## 3. API reference
 
 Same origin as the page (`http://<hotspot-ip>:8080/`). Send JSON (`Content-Type: application/json`)
 or form data. All responses are JSON, never cached. `ok:false` responses carry `error` (machine
-readable) and `message` (German, ready to show).
+readable) and `message` (translated by the client's `Accept-Language`, ready to show).
 
 ### `GET /api/status`
 ```json
 {
   "ok": true, "authenticated": false, "preview": false, "blocked": false,
   "ip": "192.168.43.12", "mac": "aa:bb:cc:11:22:33",
-  "mode": "custom", "title": "Café WLAN", "greeting": "Hallo!", "accent": "#6750A4",
+  "mode": "custom", "title": "Café Wi-Fi", "greeting": "Hello!", "accent": "#6750A4",
   "methods": { "open": false, "code": true, "account": true, "register": true, "approval": true },
   "registration": "none",
   "usage": { "...": "see /api/usage" },
@@ -71,7 +71,7 @@ Fields (all optional): `code`, `username`, `password`.
 | 400 | `unknown_device` | MAC could not be determined – reconnect the Wi-Fi |
 
 ### `POST /api/register`
-Needs *Registrierung über Portal erlauben*. Stores a record in the app (*Zugang & Konten*) and – if
+Needs *Allow registration via portal*. Stores a record in the app (*Access & accounts*) and – if
 *Registrierungen automatisch freigeben* is on – logs the device in.
 Fields: `username` (3–64, unique, optional), `password` (6–128, needs `username`, optional), plus
 any custom fields (`email`, `name`, `phone`, …; key `[A-Za-z0-9_.-]{1,32}`, ≤ 16 fields, values ≤ 256 chars).
@@ -105,16 +105,16 @@ RFC 8908 document: `captive`, `user-portal-url`, `seconds-remaining`.
 
 ## 4. Limits (data and time)
 
-*Mehr → Limits* sets defaults for everybody; each device (*Geräte → tap*) and each account
-(*Zugang & Konten → tap*) can override them (empty = default, `0` = unlimited).
+*More → Limits* sets defaults for everybody; each device (*Devices → tap*) and each account
+(*Access & accounts → tap*) can override them (empty = default, `0` = unlimited).
 
 * **Data** = upload + download, counted from iptables byte counters of the client's whitelist rules.
   Because hardware/eBPF offload bypasses these counters, the app switches tethering offload off
   while the portal runs and a data limit is configured.
 * **Time** = time the client is logged in *and* connected.
 * **Period**: daily (00:00), weekly (Monday 00:00), monthly (1st), custom (N hours from first use), total (never resets).
-* **Binding**: `Gerät (MAC)`, `Benutzername`, or `Beides`. With *Beides* both counters run and
-  exhausting either one blocks access. With *Benutzername*, a client without a username (code/open
+* **Binding**: `Device (MAC)`, `Username`, or `Both`. With *Both* both counters run and
+  exhausting either one blocks access. With *Username*, a client without a username (code/open
   login) is counted by MAC. Several devices of one username share the username counter.
 * When exceeded the client is removed from the whitelist and sees the portal again; `/api/login`
   answers `limit_reached`. At the next reset access returns automatically (no new login needed).
@@ -122,14 +122,14 @@ RFC 8908 document: `captive`, `user-portal-url`, `seconds-remaining`.
 
 ## 5. Applications (registration that needs approval)
 
-There is no separate form: an application is a normal registration while *Automatisch freigeben* is off.
+There is no separate form: an application is a normal registration while *Auto-approve* is off.
 
-1. Enable *Registrierung* and switch *Automatisch freigeben* off (*Zugang & Konten*).
+1. Enable *Allow registration via portal* and switch *Auto-approve* off (*Access & accounts*).
 2. `/api/status` then reports `methods.register: true` and `methods.approval: true`. Show your
-   registration form with an extra text field and send it as `message` (the *Bewerbungstext*).
+   registration form with an extra text field and send it as `message` (the *Application text*).
 3. `/api/register` answers `approved:false`; the record is *pending*. The app lists it under
-   *Zugang & Konten* as *Registrierung · wartet auf Entscheidung* (the text is shown in the detail
-   sheet); the admin chooses **Annehmen** or **Ablehnen**.
+   *Access & accounts* as a pending registration (the text is shown in the detail
+   sheet); the admin chooses **Accept** or **Decline**.
 4. Poll `/api/status`: `registration` becomes `approved` and – as soon as the applicant's device talks to
    the portal again – `authenticated` turns `true` automatically (no password needed). If the
    registration included `username` + `password`, those also work for later logins from other devices.
@@ -137,8 +137,8 @@ There is no separate form: an application is a normal registration while *Automa
 
 ## 6. Blacklist
 
-A **device** (MAC) or a **username** can be blocked permanently (*Geräte → tap → Dauerhaft sperren*,
-*Zugang & Konten → tap → Gesperrt*). If either one is blocked there is no access: logins fail with
+A **device** (MAC) or a **username** can be blocked permanently (*Devices → tap → Block permanently (blacklist)*,
+*Access & accounts → tap → Block permanently (blacklist)*). If either one is blocked there is no access: logins fail with
 `blocked`, and a blocked username also removes devices that are currently logged in with it.
 
 ## 7. Minimal example

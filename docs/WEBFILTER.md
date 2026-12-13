@@ -1,6 +1,6 @@
 # Web filter & web activity
 
-*Mehr → Sicherheit → Web-Filter & Aktivität* gives the admin two tools. Both work on **DNS level**:
+*More → Settings → Security → Web filter & activity* gives the admin two tools. Both work on **DNS level**:
 the hotspot answers the DNS queries of every client, so it sees (and can block) **host names** –
 never URLs, page content or HTTPS payloads.
 
@@ -9,7 +9,7 @@ never URLs, page content or HTTPS payloads.
 * While the filter or the log is on, the firewall redirects the DNS traffic (UDP+TCP port 53) of
   logged-in clients to the app's own DNS server. It looks the name up, writes it to the log, and either
   answers `0.0.0.0` / `::` (blocked) or forwards the query to an upstream resolver (1.1.1.1, fallback 9.9.9.9).
-* *Verschlüsseltes DNS blockieren* closes the usual bypasses: DNS-over-TLS (port 853) is rejected,
+* *Block encrypted DNS* closes the usual bypasses: DNS-over-TLS (port 853) is rejected,
   well-known DNS-over-HTTPS host names are blocked and `use-application-dns.net` answers `NXDOMAIN`
   (Firefox/Chrome then stay on plain DNS). A client with a hard-coded DoH IP address, a VPN or a
   Private-DNS "strict" setting can still bypass or will lose name resolution – that cannot be solved
@@ -32,7 +32,7 @@ StevenBlack hosts, EasyPrivacy, EasyList.
 
 Ignored because a DNS filter cannot apply them: cosmetic rules (`##`, `#@#`), rules with URL
 paths, wildcards or regex, and rules with type options other than `important`/`third-party`.
-*Eigene Regeln* uses the same syntax. From the activity list a tap on a domain adds `||domain^` or
+*Custom rules* uses the same syntax. From the activity list a tap on a domain adds `||domain^` or
 `@@||domain^` to the custom rules.
 
 ## Web activity
