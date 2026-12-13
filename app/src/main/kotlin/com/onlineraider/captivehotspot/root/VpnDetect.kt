@@ -28,7 +28,7 @@ object VpnDetect {
 
     /**
      * Finds the VPN: [override] if given, else `TUN` from the module's /data/adb/vpn-tether.conf, else the first
-     * tun*/wg*/ppp*/tap* interface with an IPv4 default route in its own table (same rule the module uses).
+     * tun, wg, ppp or tap interface with an IPv4 default route in its own table (same rule the module uses).
      */
     suspend fun detect(override: String): VpnInfo? {
         val (_, out) = RootShell.run("/system/bin/ip -4 route show table all 2>/dev/null; echo '---'; cat $MODULE_CONF 2>/dev/null")
