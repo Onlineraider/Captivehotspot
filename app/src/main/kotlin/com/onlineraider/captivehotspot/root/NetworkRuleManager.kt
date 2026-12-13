@@ -286,13 +286,14 @@ class NetworkRuleManager {
     private fun vpnDelCmds(mac: String, ip: String): List<String> {
         val tag = "cphvpn-$ip"
         val d = '$'
+        val macTag = mac.replace(":", "")
         val cmds = mutableListOf(
             "while $IPR rule del pref $PREF_ROUTE from $ip 2>/dev/null; do :; done",
             "while $IPR rule del pref $PREF_KILL from $ip 2>/dev/null; do :; done",
-            "$IPT -S CPH_FWD 2>/dev/null | grep -e "--comment $tag -j" | sed 's/^-A/-D/' | while read -r r; do $IPT ${d}r 2>/dev/null; done",
-            "$IPT -S CPH_OUT 2>/dev/null | grep -e "--comment $tag -j" | sed 's/^-A/-D/' | while read -r r; do $IPT ${d}r 2>/dev/null; done",
-            "$IPT -t nat -S POSTROUTING 2>/dev/null | grep -e "--comment $tag -j" | sed 's/^-A/-D/' | while read -r r; do $IPT -t nat ${d}r 2>/dev/null; done",
-            "$IP6T -S CPH_FWD6 2>/dev/null | grep -e "--comment cphvpn6-${mac.replace(":", "")} -j" | sed 's/^-A/-D/' | while read -r r; do $IP6T ${d}r 2>/dev/null; done; true",
+            "$IPT -S CPH_FWD 2>/dev/null | grep -e \"--comment $tag -j\" | sed 's/^-A/-D/' | while read -r r; do $IPT ${d}r 2>/dev/null; done",
+            "$IPT -S CPH_OUT 2>/dev/null | grep -e \"--comment $tag -j\" | sed 's/^-A/-D/' | while read -r r; do $IPT ${d}r 2>/dev/null; done",
+            "$IPT -t nat -S POSTROUTING 2>/dev/null | grep -e \"--comment $tag -j\" | sed 's/^-A/-D/' | while read -r r; do $IPT -t nat ${d}r 2>/dev/null; done",
+            "$IP6T -S CPH_FWD6 2>/dev/null | grep -e \"--comment cphvpn6-$macTag -j\" | sed 's/^-A/-D/' | while read -r r; do $IP6T ${d}r 2>/dev/null; done; true",
             "conntrack -D -s $ip >/dev/null 2>&1; true",
         )
         if (!dnsRedirect) {
