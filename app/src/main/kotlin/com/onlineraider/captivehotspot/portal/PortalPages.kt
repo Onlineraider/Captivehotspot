@@ -74,6 +74,8 @@ button.link{background:none;color:var(--accent);height:44px;margin-top:8px}
 .ok{text-align:center}.ok .tick{font-size:56px;color:var(--accent)}
 textarea{width:100%;min-height:84px;border:1px solid var(--border);border-radius:14px;padding:12px 16px;font-size:16px;background:transparent;color:var(--text);margin-bottom:14px;font-family:inherit}
 textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.or{display:flex;align-items:center;gap:12px;margin:18px 0 6px;color:var(--muted);font-size:13px}.or:before,.or:after{content:'';flex:1;height:1px;background:var(--border)}
+.hint{font-size:14px;color:var(--muted);text-align:center;margin:0 0 14px}
 .note{background:var(--bg);border-radius:14px;padding:12px 16px;margin:12px 0 0;font-size:14px;color:var(--muted);text-align:center}
 .usage{text-align:left;margin-top:20px}.usage .row{margin-bottom:12px;font-size:14px}
 .bar{height:8px;border-radius:4px;background:var(--border);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--accent)}
@@ -88,8 +90,10 @@ textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
 <h1>%%TITLE%%</h1>
 <p class="greet" id="greet">%%GREETING%%</p>
 
+<p class="hint" id="hint" hidden></p>
 <form id="loginForm" autocomplete="off">
   <div id="codeBox" hidden><label for="code" id="lblCode">Zugangscode</label><input id="code" name="code" autocapitalize="off" autocomplete="off"></div>
+  <div class="or" id="orBox" hidden><span id="orTxt">oder</span></div>
   <div id="userBox" hidden>
     <label for="user" id="lblUser">Benutzername</label><input id="user" name="username" autocapitalize="off" autocomplete="username">
     <label for="pass" id="lblPass">Passwort</label><input id="pass" name="password" type="password" autocomplete="current-password">
@@ -115,12 +119,12 @@ textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
 var CFG = %%CFG%%;
 var L = (navigator.language || 'de').toLowerCase().indexOf('de') === 0 ? 'de' : 'en';
 var T = {
-  de:{connect:'Verbinden',code:'Zugangscode',user:'Benutzername',pass:'Passwort',mail:'E-Mail (optional)',reg:'Registrieren',toReg:'Neu hier? Registrieren',back:'Zurück zur Anmeldung',ok:'Du bist verbunden',okText:'Du kannst dieses Fenster schließen und das Internet nutzen.',
+  de:{or:'oder',hintBoth:'Gib nur den Zugangscode ein – oder melde dich mit Benutzername und Passwort an.',connect:'Verbinden',code:'Zugangscode',user:'Benutzername',pass:'Passwort',mail:'E-Mail (optional)',reg:'Registrieren',toReg:'Neu hier? Registrieren',back:'Zurück zur Anmeldung',ok:'Du bist verbunden',okText:'Du kannst dieses Fenster schließen und das Internet nutzen.',
       logNote:'Aus Sicherheitsgründen werden die aufgerufenen Domains (Websites) protokolliert.',
       pending:'Registrierung gespeichert. Ein Administrator muss dein Konto noch freigeben.',net:'Netzwerkfehler. Bitte erneut versuchen.',preview:'Vorschau',
       regMsg:'Bewerbungstext',regMsgHint:'Warum möchtest du Zugang? (z. B. Name, Zimmer, Anlass)',applied:'Bewerbung gesendet. Sobald ein Administrator sie annimmt, bist du automatisch verbunden.',
       appPending:'Deine Registrierung wird geprüft. Diese Seite aktualisiert sich automatisch.',appRejected:'Deine Registrierung wurde abgelehnt.',dataLbl:'Datenvolumen',timeLbl:'Zeit',left:'übrig',resets:'Zurückgesetzt am',limitHit:'Limit erreicht'},
-  en:{connect:'Connect',code:'Access code',user:'Username',pass:'Password',mail:'Email (optional)',reg:'Register',toReg:'New here? Register',back:'Back to sign in',ok:'You are connected',okText:'You can close this window and use the internet.',
+  en:{or:'or',hintBoth:'Enter just the access code – or sign in with username and password.',connect:'Connect',code:'Access code',user:'Username',pass:'Password',mail:'Email (optional)',reg:'Register',toReg:'New here? Register',back:'Back to sign in',ok:'You are connected',okText:'You can close this window and use the internet.',
       logNote:'For security reasons the domains (websites) you visit are logged.',
       pending:'Registration saved. An administrator still has to approve your account.',net:'Network error. Please try again.',preview:'Preview',
       regMsg:'Application text',regMsgHint:'Why do you need access? (e.g. name, room, occasion)',applied:'Application sent. You will be connected automatically once an administrator accepts it.',
@@ -136,7 +140,8 @@ byId('okTitle').textContent=T.ok;byId('okText').textContent=T.okText;byId('previ
 var M = CFG.methods;
 if(CFG.logging){ byId('logNote').textContent=T.logNote; show(byId('logNote'),true); }
 if(!CFG.greeting){ if(L==='de'){ byId('greet').textContent = M.open ? 'Tippe auf „Verbinden“, um das WLAN zu nutzen.' : 'Bitte melde dich an, um das Internet zu nutzen.'; } else { byId('greet').textContent = M.open ? 'Tap “Connect” to use the Wi-Fi.' : 'Please sign in to use the internet.'; } }
-show(byId('codeBox'), M.code); show(byId('userBox'), M.account); show(byId('toReg'), M.register); show(byId('msgBox'), M.approval);
+show(byId('codeBox'), M.code); show(byId('userBox'), M.account);
+byId('orTxt').textContent=T.or; show(byId('orBox'), M.code && M.account); byId('hint').textContent=T.hintBoth; show(byId('hint'), M.code && M.account); show(byId('toReg'), M.register); show(byId('msgBox'), M.approval);
 function api(path, body){
   return fetch(path,{method: body?'POST':'GET',headers:{'Content-Type':'application/json'},body: body?JSON.stringify(body):undefined,cache:'no-store'})
     .then(function(r){return r.json();});

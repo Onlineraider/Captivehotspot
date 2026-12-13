@@ -20,6 +20,7 @@
 
 <div id="login" hidden>
   <input id="code" placeholder="Access code" hidden>
+  <p id="or" hidden style="text-align:center;opacity:.7;margin:8px 0">— or sign in with an account —</p>
   <div id="acct" hidden>
     <input id="user" placeholder="Username"><input id="pass" type="password" placeholder="Password">
   </div>
@@ -71,7 +72,7 @@ function connected() {
 
 function setup(s) {
   const m = s.methods;
-  show('code', m.code); show('acct', m.account);
+  show('code', m.code); show('acct', m.account); show('or', m.code && m.account);
   show('showReg', m.register && s.registration === 'none'); show('rMsg', m.approval);
   show('login', true);
   if (s.registration === 'pending') {
