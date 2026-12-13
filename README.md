@@ -7,6 +7,7 @@ Built with Kotlin, Jetpack Compose (Material 3 Expressive), libsu and NanoHTTPD.
 * Concept / spec: [`docs/spec/backend.md`](docs/spec/backend.md), [`docs/spec/Ui.md`](docs/spec/Ui.md)
 * Authentication design: [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md)
 * **Web filter & activity** (DNS-based domain log, uBlock/hosts filter lists): [`docs/WEBFILTER.md`](docs/WEBFILTER.md)
+* **VPN tether** (per device / account routing through the phone's VPN, kill switch, compatible with the Magisk module): [`docs/VPN.md`](docs/VPN.md)
 * **Build your own portal site** (API, theming, limits, applications): [`docs/CUSTOM_PORTAL.md`](docs/CUSTOM_PORTAL.md)
 
 ## How it works
