@@ -58,12 +58,15 @@ object VpnDetect {
     }
 
     /** A rule like `20500: from all iif wlan1 lookup 1033`: all hotspot traffic is sent somewhere by someone else. */
-    suspend fun externalRouting(): String? {
+    /** Only rules for traffic entering from the hotspot interface [hotspot] count (Android's own iif tun0 rules do not). */
+    suspend fun externalRouting(hotspot: String?): String? {
+        if (hotspot.isNullOrBlank()) return null
         val (_, out) = RootShell.run("/system/bin/ip rule show 2>/dev/null")
         val re = Regex("""^(\d+):\s+from all iif (\S+) lookup (\S+)""")
         for (l in out) {
             val m = re.find(l.trim()) ?: continue
             val pref = m.groupValues[1].toIntOrNull() ?: continue
+            if (m.groupValues[2] != hotspot) continue
             if (pref < 21000) return "${m.groupValues[1]} iif ${m.groupValues[2]} lookup ${m.groupValues[3]}"
         }
         return null

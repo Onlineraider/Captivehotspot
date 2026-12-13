@@ -238,7 +238,7 @@ class CaptivePortalService : Service() {
                 g.settings.vpnModuleWasOn = true
                 moduleInfo = com.onlineraider.captivehotspot.root.VpnDetect.module()
             }
-            externalRouting = com.onlineraider.captivehotspot.root.VpnDetect.externalRouting()
+            externalRouting = com.onlineraider.captivehotspot.root.VpnDetect.externalRouting(g.hotspot?.name)
         }
         val want = desired.filter { (mac, _) -> g.vpnFor(g.devices.get(mac)) }
         g.rules.syncVpn(want, info, s.vpnKillSwitch)
