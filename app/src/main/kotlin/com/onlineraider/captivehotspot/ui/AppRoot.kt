@@ -73,6 +73,7 @@ enum class Screen(val title: String) {
     WebActivity("Web-Aktivität"),
     Vpn("VPN-Weiterleitung"),
     Hotspot("Hotspot"),
+    Update("Updates"),
     Preview("Vorschau"),
 }
 
@@ -126,7 +127,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         Screen.Start -> Screen.Start
         Screen.Devices -> Screen.Devices
         Screen.Design, Screen.Preview -> Screen.Design
-        Screen.Settings, Screen.Accounts, Screen.Limits, Screen.WebFilter, Screen.WebActivity, Screen.Vpn, Screen.Hotspot -> Screen.Settings
+        Screen.Settings, Screen.Accounts, Screen.Limits, Screen.WebFilter, Screen.WebActivity, Screen.Vpn, Screen.Hotspot, Screen.Update -> Screen.Settings
     }
     val showNav = current == Screen.Start || current == Screen.Devices || current == Screen.Design || current == Screen.Settings
 
@@ -176,11 +177,12 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                         previewError = vm.startPreview(draft)
                         push(Screen.Preview)
                     })
-                    Screen.Settings -> SettingsScreen(vm, onOpenAccounts = { push(Screen.Accounts) }, onOpenLimits = { push(Screen.Limits) }, onOpenWebFilter = { push(Screen.WebFilter) }, onOpenVpn = { push(Screen.Vpn) }, onOpenHotspot = { push(Screen.Hotspot) })
+                    Screen.Settings -> SettingsScreen(vm, onOpenAccounts = { push(Screen.Accounts) }, onOpenLimits = { push(Screen.Limits) }, onOpenWebFilter = { push(Screen.WebFilter) }, onOpenVpn = { push(Screen.Vpn) }, onOpenHotspot = { push(Screen.Hotspot) }, onOpenUpdate = { push(Screen.Update) })
                     Screen.Accounts -> AccountsScreen(vm)
                     Screen.Limits -> LimitsScreen(vm)
                     Screen.WebFilter -> WebFilterScreen(vm, onOpenActivity = { push(Screen.WebActivity) })
                     Screen.Vpn -> VpnScreen(vm)
+                    Screen.Update -> com.onlineraider.captivehotspot.ui.screens.UpdateScreen(vm)
                     Screen.Hotspot -> com.onlineraider.captivehotspot.ui.screens.HotspotScreen(vm)
                     Screen.WebActivity -> WebActivityScreen(vm, onOpenFilter = { push(Screen.WebFilter) })
                     Screen.Preview -> PreviewScreen(previewError)

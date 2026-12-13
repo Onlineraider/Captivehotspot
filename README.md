@@ -53,3 +53,9 @@ Local build: `./gradlew assembleDebug` (JDK 17, Android SDK 36).
 5. *More → Reset iptables rules* removes every rule and stops the service.
 
 Android requires a minimum of API 26. Dynamic color is used on Android 12+, otherwise the Coral theme.
+
+## Updates
+
+The app checks the latest GitHub release (*Settings → App → Updates*), downloads the APK and installs it with root.
+Every push to `main` and every `v*` tag is published as a release by CI (`update.json` carries the build number).
+Android only accepts an update signed with the same key: set the `KEYSTORE_*` secrets once and keep them.

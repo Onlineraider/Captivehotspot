@@ -52,6 +52,8 @@ class SettingsRepository(context: Context) {
             vpnDefault = prefs.getBoolean("vpnDefault", d.vpnDefault),
             vpnKillSwitch = prefs.getBoolean("vpnKillSwitch", d.vpnKillSwitch),
             lockTtl = prefs.getBoolean("lockTtl", d.lockTtl),
+            autoUpdateCheck = prefs.getBoolean("autoUpdateCheck", d.autoUpdateCheck),
+            updateLastCheck = prefs.getLong("updateLastCheck", d.updateLastCheck),
             hsSsid = prefs.getString("hsSsid", d.hsSsid).orEmpty(),
             hsSecurity = runCatching { HotspotSecurity.valueOf(prefs.getString("hsSecurity", "")!!) }.getOrDefault(d.hsSecurity),
             hsAutoStart = prefs.getBoolean("hsAutoStart", d.hsAutoStart),
@@ -101,6 +103,8 @@ class SettingsRepository(context: Context) {
             .putBoolean("vpnDefault", s.vpnDefault)
             .putBoolean("vpnKillSwitch", s.vpnKillSwitch)
             .putBoolean("lockTtl", s.lockTtl)
+            .putBoolean("autoUpdateCheck", s.autoUpdateCheck)
+            .putLong("updateLastCheck", s.updateLastCheck)
             .putString("hsSsid", s.hsSsid)
             .putString("hsSecurity", s.hsSecurity.name)
             .putString("hsPassword", s.hsPassword)

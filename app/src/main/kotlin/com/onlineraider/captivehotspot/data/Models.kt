@@ -64,6 +64,8 @@ data class PortalSettings(
     val hsPassword: String = "",
     val hsAutoStart: Boolean = true,         // "Start" on the home screen also switches the hotspot on
     val hsBand: String = "2",                // 2, 5, 6, any, bridged
+    val autoUpdateCheck: Boolean = true,     // look for a new version when the app opens (at most once a day)
+    val updateLastCheck: Long = 0L,
     val lockTtl: Boolean = false,            // set TTL/hop limit of hotspot traffic to 64 (hides tethering from carriers)
     val vpnEnabled: Boolean = false,         // route hotspot clients through the phone's VPN (per client)
     val vpnDefault: Boolean = true,          // clients without their own setting use the VPN

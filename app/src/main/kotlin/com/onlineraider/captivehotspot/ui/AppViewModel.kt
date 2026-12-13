@@ -49,6 +49,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val portal = g.state
     val rootStatus: StateFlow<RootStatus> = RootShell.status
 
+    // ------------------------------------------------------------ updates
+    val updateUi = kotlinx.coroutines.flow.MutableStateFlow(com.onlineraider.captivehotspot.update.UpdateUi())
+    val currentVersion: Pair<String, Long> = com.onlineraider.captivehotspot.update.Updater.current(app)
+
+    init {
+        val s = g.settings.value
+        if (s.autoUpdateCheck && System.currentTimeMillis() - s.updateLastCheck > 24 * 3600_000L) checkUpdate()
+    }
+
+    fun setAutoUpdateCheck(v: Boolean) = g.settings.update { copy(autoUpdateCheck = v) }
+
+    fun checkUpdate() {
+        val ph = updateUi.value.phase
+        if (ph == com.onlineraider.captivehotspot.update.UpdatePhase.CHECKING || ph == com.onlineraider.captivehotspot.update.UpdatePhase.DOWNLOADING ||
+            ph == com.onlineraider.captivehotspot.update.UpdatePhase.INSTALLING) return
+        viewModelScope.launch {
+            updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(com.onlineraider.captivehotspot.update.UpdatePhase.CHECKING)
+            updateUi.value = try {
+                val r = com.onlineraider.captivehotspot.update.Updater.latest()
+                g.settings.update { copy(updateLastCheck = System.currentTimeMillis()) }
+                if (r != null && com.onlineraider.captivehotspot.update.Updater.isNewer(getApplication(), r))
+                    com.onlineraider.captivehotspot.update.UpdateUi(com.onlineraider.captivehotspot.update.UpdatePhase.AVAILABLE, r)
+                else com.onlineraider.captivehotspot.update.UpdateUi(com.onlineraider.captivehotspot.update.UpdatePhase.UP_TO_DATE, r)
+            } catch (e: Exception) {
+                com.onlineraider.captivehotspot.update.UpdateUi(com.onlineraider.captivehotspot.update.UpdatePhase.ERROR, error = e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Downloads the update, stops the portal and installs it with root; the app restarts itself. */
+    fun installUpdate() {
+        val r = updateUi.value.latest ?: return
+        if (updateUi.value.phase != com.onlineraider.captivehotspot.update.UpdatePhase.AVAILABLE &&
+            updateUi.value.phase != com.onlineraider.captivehotspot.update.UpdatePhase.ERROR) return
+        val U = com.onlineraider.captivehotspot.update.Updater
+        val P = com.onlineraider.captivehotspot.update.UpdatePhase.entries
+        viewModelScope.launch {
+            try {
+                if (!RootShell.isRoot) { updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(P[6], r, error = Strings.tr("Kein Root-Zugriff")); return@launch }
+                updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(P[4], r)
+                val f = U.download(getApplication(), r) { p -> updateUi.value = updateUi.value.copy(progress = p) }
+                updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(P[5], r)
+                PortalController.stop(getApplication())
+                delay(1500)
+                val err = U.install(f)
+                updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(P[6], r, error = err.ifBlank { Strings.tr("Die Installation hat nicht geantwortet.") })
+            } catch (e: Exception) {
+                updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(P[6], r, error = e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages = _messages.asSharedFlow()
 

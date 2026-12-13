@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
@@ -63,7 +64,7 @@ private val TIMEOUTS = listOf(
 )
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, onOpenWebFilter: () -> Unit, onOpenVpn: () -> Unit, onOpenHotspot: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, onOpenWebFilter: () -> Unit, onOpenVpn: () -> Unit, onOpenHotspot: () -> Unit, onOpenUpdate: () -> Unit, modifier: Modifier = Modifier) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val root by vm.rootStatus.collectAsStateWithLifecycle()
     val portal by vm.portal.collectAsStateWithLifecycle()
@@ -169,6 +170,19 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
                 "VPN-Weiterleitung",
                 if (settings.vpnEnabled) (if (settings.vpnDefault) "An · Standard: VPN" else "An · Standard: direkt") else "Aus",
                 Icons.Rounded.VpnKey, stackedShape(1, 2), onClick = onOpenVpn,
+            ) { Icon(Icons.Rounded.ChevronRight, null) }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SectionHeader("App")
+            Spacer(Modifier.height(4.dp))
+            val upd by vm.updateUi.collectAsStateWithLifecycle()
+            ListRow(
+                "Updates",
+                if (upd.phase == com.onlineraider.captivehotspot.update.UpdatePhase.AVAILABLE)
+                    Strings.trf("Version %s verfügbar", upd.latest?.versionName ?: "")
+                else Strings.trf("Version %s", vm.currentVersion.first),
+                Icons.Rounded.SystemUpdate, stackedShape(0, 1), onClick = onOpenUpdate,
             ) { Icon(Icons.Rounded.ChevronRight, null) }
         }
 

@@ -16,7 +16,7 @@ jobs:
     env:
       # true only if the signing secret exists in the repository settings
       HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
-      VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '1.0.0' }}
+      VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -57,14 +57,26 @@ jobs:
         if: env.HAS_KEYSTORE != 'true'
         run: ./gradlew --no-daemon assembleRelease
 
+      - name: Write update metadata for the in-app updater
+        run: |
+          echo "{\"versionCode\": ${GITHUB_RUN_NUMBER}, \"versionName\": \"${VERSION_NAME}\"}" > dist/update.json
+          cat dist/update.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: CaptiveHotspot-apk
           path: dist/*.apk
           if-no-files-found: error
 
+      # Every push to main (and every v* tag) becomes a release: the in-app updater reads the latest one.
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.apk
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            dist/*.apk
+            dist/update.json
