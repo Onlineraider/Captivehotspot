@@ -67,11 +67,11 @@ class AuthManager(private val g: AppGraph) {
                 val acc = g.accounts.verify(user, pass)
                 if (acc != null) {
                     if (acc.blocked) return fail("blocked", "Dieser Benutzer wurde gesperrt.", 403)
-                    if (acc.rejected) return fail("rejected", "Dein Antrag wurde abgelehnt.", 403)
+                    if (acc.rejected) return fail("rejected", "Deine Registrierung wurde abgelehnt.", 403)
                     if (!acc.approved) {
                         return fail(
                             "not_approved",
-                            if (acc.isApplication) "Dein Antrag wurde noch nicht angenommen." else "Dein Konto wurde noch nicht freigegeben.",
+                            "Deine Registrierung wurde noch nicht freigegeben.",
                             403,
                         )
                     }
@@ -107,48 +107,8 @@ class AuthManager(private val g: AppGraph) {
         return fail("limit_reached", Strings.tr(st.reason.orEmpty(), client.lang) + "." + until, 403)
     }
 
-    /**
-     * Application form (Antrag): always reviewed by the admin, even if open registration is off.
-     * The record is stored as a pending account; once accepted in the app the applying device is
-     * logged in automatically (and username/password, if given, work for login).
-     */
-    fun apply(client: ClientInfo, p: Map<String, String>): AuthResult {
-        val s = g.settings.value
-        val cfg = (if (client.preview) g.previewConfig else null) ?: s.toConfig()
-        if (!cfg.applicationsEnabled) return fail("applications_disabled", "Anträge sind nicht aktiviert.", 403)
-        if (!client.preview) {
-            if (client.mac == null) return fail("unknown_device", "Gerät konnte nicht erkannt werden.", 400)
-            if (g.devices.get(client.mac)?.blocked == true) return fail("blocked", "Dieses Gerät wurde gesperrt.", 403)
-            val existing = g.accounts.applicationFor(client.mac)
-            if (existing != null && existing.pending) return fail("already_pending", "Dein Antrag wird bereits geprüft.", 409)
-            if (existing != null && existing.approved) return fail("already_approved", "Dein Antrag wurde bereits angenommen.", 409)
-        }
-        val key = (client.mac ?: client.ip) + "#apply"
-        val now = System.currentTimeMillis()
-        locked(key, now)?.let { return AuthResult(false, "rate_limited", Strings.trfLang(client.lang, "Zu viele Versuche. Bitte in %d s erneut versuchen.", it), 429, retryAfterSec = it) }
-        registerFailure(key, now)
-
-        val username = p["username"]?.trim()?.takeIf { it.isNotEmpty() }
-        val password = p["password"]?.takeIf { it.isNotEmpty() }
-        if (username != null && (username.length !in 3..64 || username.any { it.isISOControl() })) {
-            return fail("bad_username", "Der Benutzername muss 3–64 Zeichen lang sein.", 400)
-        }
-        if (password != null) {
-            if (username == null) return fail("bad_request", "Für ein Passwort wird ein Benutzername benötigt.", 400)
-            if (password.length !in 6..128) return fail("bad_password", "Das Passwort muss 6–128 Zeichen lang sein.", 400)
-        }
-        val fields = collectFields(p)
-        if (username == null && fields.isEmpty()) return fail("bad_request", "Bitte Daten angeben.", 400)
-        if (username != null && g.accounts.usernameTaken(username)) {
-            return fail("username_taken", "Dieser Benutzername ist bereits vergeben.", 409)
-        }
-        if (client.preview) return AuthResult(true, approved = false, authenticated = false, message = "Vorschau: nichts gespeichert.")
-        g.accounts.create(username, password, fields, "application", approved = false, deviceMac = client.mac)
-        return AuthResult(true, approved = false, authenticated = false)
-    }
-
     /** "none" | "pending" | "approved" | "rejected" for the applying device. */
-    fun applicationState(mac: String?): String {
+    fun registrationState(mac: String?): String {
         val a = mac?.let { g.accounts.applicationFor(it) } ?: return "none"
         return when {
             a.rejected -> "rejected"
@@ -177,7 +137,7 @@ class AuthManager(private val g: AppGraph) {
             val value = v.trim()
             if (value.isEmpty()) continue
             if (fields.size >= 16) break
-            fields[k] = value.take(256)
+            fields[k] = value.take(if (k == "message") 1000 else 256)
         }
         return fields
     }
@@ -189,6 +149,8 @@ class AuthManager(private val g: AppGraph) {
         if (!client.preview) {
             if (client.mac == null) return fail("unknown_device", "Gerät konnte nicht erkannt werden.", 400)
             if (g.devices.get(client.mac)?.blocked == true) return fail("blocked", "Dieses Gerät wurde gesperrt.", 403)
+            val existing = g.accounts.applicationFor(client.mac)
+            if (existing != null && existing.pending) return fail("already_pending", "Deine Registrierung wird bereits geprüft.", 409)
         }
         val key = (client.mac ?: client.ip) + "#reg"
         val now = System.currentTimeMillis()
@@ -211,8 +173,9 @@ class AuthManager(private val g: AppGraph) {
         }
         val approved = s.autoApproveRegistrations
         if (client.preview) return AuthResult(true, approved = approved, authenticated = false, message = "Vorschau: nichts gespeichert.")
-        g.accounts.create(username, password, fields, "portal", approved, client.mac)
+        val created = g.accounts.create(username, password, fields, "portal", approved, client.mac)
         if (approved) {
+            g.accounts.touchLogin(created.id) // the one-time grant is used up by the immediate login
             limitError(client, username)?.let { return AuthResult(true, approved = true, authenticated = false, message = it.message) }
             authenticate(client, "register", username)
         }

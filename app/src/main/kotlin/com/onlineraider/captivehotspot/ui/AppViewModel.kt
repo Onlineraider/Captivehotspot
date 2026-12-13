@@ -225,7 +225,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    fun setApplicationsEnabled(v: Boolean) = g.settings.update { copy(applicationsEnabled = v) }
 
     fun saveLimits(dataMb: Int, timeMin: Int, period: com.onlineraider.captivehotspot.data.LimitPeriod, customHours: Int, binding: com.onlineraider.captivehotspot.data.LimitBinding) {
         g.settings.update {

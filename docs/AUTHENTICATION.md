@@ -26,13 +26,12 @@ A successful login stores the device (keyed by **MAC**), and adds `MAC + current
 | *Benutzerkonten aktivieren* (Einstellungen → Zugangsdaten) | `username` + `password` must match an approved account |
 | both enabled                                   | either one is sufficient                                  |
 | *Registrierung über Portal erlauben*           | `/api/register` is open to clients                        |
-| *Registrierungen automatisch freigeben*        | registered records are approved (and the client is logged in) immediately; otherwise an admin approves them in the app |
-| *Anträge erlauben*                             | `/api/apply` is open; every application is reviewed by the admin even if registration is off |
+| *Automatisch freigeben* (off = application mode) | on: registered records are approved and the client is logged in immediately; off: the registration is an **application** (optional `message` text) that an admin accepts or rejects in the app |
 | Limits (*Mehr → Limits*)                       | login is refused with `limit_reached` while a data/time quota is used up |
 | Blacklist (device or username)                 | no access at all, regardless of method or limits |
 
 The **access code** is configured under *Mehr → Zugang & Konten* (not on the design page).
-Full API, limits, application form and theming for custom pages: [`CUSTOM_PORTAL.md`](CUSTOM_PORTAL.md).
+Full API, limits, applications and theming for custom pages: [`CUSTOM_PORTAL.md`](CUSTOM_PORTAL.md).
 
 ## 3. Storage and security
 

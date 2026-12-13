@@ -89,7 +89,7 @@ fun AccountsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.HourglassTop, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                     Text(
-                        if (pending == 1) Strings.tr("1 Antrag wartet auf Entscheidung") else Strings.trf("%d Anträge warten auf Entscheidung", pending),
+                        if (pending == 1) Strings.tr("1 Bewerbung wartet auf Entscheidung") else Strings.trf("%d Bewerbungen warten auf Entscheidung", pending),
                         style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier.padding(start = 12.dp),
                     )
@@ -99,7 +99,7 @@ fun AccountsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 
         SectionHeader("Anmeldung")
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            val n = 5
+            val n = 4
             ListRow(
                 "Zugangscode",
                 if (settings.codeRequired) Strings.trf("Aktiv · %s", settings.accessCode) else "Aus",
@@ -112,12 +112,9 @@ fun AccountsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 Switch(checked = settings.selfRegistration, onCheckedChange = vm::setSelfRegistration)
             }
             ListRow(
-                "Automatisch freigeben", "Neue Registrierungen ohne Prüfung annehmen", Icons.Rounded.TaskAlt, stackedShape(3, n),
+                "Automatisch freigeben", "Aus: Gäste schreiben einen Bewerbungstext, du entscheidest", Icons.Rounded.TaskAlt, stackedShape(3, n),
                 dimmed = !settings.selfRegistration,
             ) { Switch(checked = settings.autoApproveRegistrations, onCheckedChange = vm::setAutoApprove, enabled = settings.selfRegistration) }
-            ListRow("Anträge", "Gäste stellen einen Antrag, du entscheidest", Icons.Rounded.EditNote, stackedShape(4, n)) {
-                Switch(checked = settings.applicationsEnabled, onCheckedChange = vm::setApplicationsEnabled)
-            }
         }
 
         SectionHeader(
@@ -148,7 +145,7 @@ fun AccountsScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 sorted.forEachIndexed { i, a ->
                     ListRow(
                         headline = a.username ?: a.fields["name"] ?: a.fields["email"] ?: a.fields.values.firstOrNull() ?: "Eintrag",
-                        supporting = statusLine(a),
+                        supporting = statusLine(a) + (a.fields["message"]?.takeIf { a.pending }?.let { "\n" + it.take(80) } ?: ""),
                         icon = accountIcon(a),
                         shape = stackedShape(i, sorted.size),
                         onClick = { detail = a.id },
@@ -179,7 +176,7 @@ private fun statusLine(a: Account): String {
     val src = Strings.tr(
         when (a.source) {
             "portal" -> "Registrierung"
-            "application" -> "Antrag"
+            "application" -> "Registrierung"
             else -> "App"
         },
     )
@@ -258,6 +255,14 @@ private fun AccountSheet(vm: AppViewModel, a: Account, onDismiss: () -> Unit) {
     val st = a.username?.let { vm.userLimitStatus(it) }
     DetailSheet(onDismiss) {
         SheetHeader(accountIcon(a), a.username ?: "Eintrag", statusLine(a))
+        a.fields["message"]?.let { msg ->
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Bewerbungstext", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(msg, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
         if (a.pending) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { vm.setAccountApproved(a.id, true); onDismiss() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Annehmen") }
@@ -277,7 +282,7 @@ private fun AccountSheet(vm: AppViewModel, a: Account, onDismiss: () -> Unit) {
         val lines = buildList {
             add(Strings.trf("Erstellt: %s", fmtDateTime(a.createdAt)))
             a.deviceMac?.let { add(Strings.trf("Gerät: %s", it)) }
-            a.fields.forEach { (k, v) -> add("$k: $v") }
+            a.fields.filterKeys { it != "message" }.forEach { (k, v) -> add("$k: $v") }
         }
         Caption(lines.joinToString("\n"), inset = 4.dp)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

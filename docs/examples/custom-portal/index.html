@@ -25,22 +25,16 @@
   </div>
   <button id="go">Verbinden</button>
   <button class="alt" id="showReg" hidden>Registrieren</button>
-  <button class="alt" id="showApply" hidden>Zugang beantragen</button>
 </div>
 
 <div id="reg" hidden>
   <input id="rUser" placeholder="Benutzername"><input id="rPass" type="password" placeholder="Passwort (min. 6 Zeichen)">
   <input id="rMail" type="email" placeholder="E-Mail"><input id="rName" placeholder="Name">
-  <button id="regGo">Registrieren &amp; verbinden</button>
+  <textarea id="rMsg" placeholder="Bewerbungstext: Warum möchtest du Zugang?" hidden></textarea>
+  <button id="regGo">Registrieren</button>
 </div>
 
-<div id="apply" hidden>
-  <input id="aName" placeholder="Name"><input id="aMail" type="email" placeholder="E-Mail">
-  <textarea id="aMsg" placeholder="Nachricht an den Administrator"></textarea>
-  <button id="applyGo">Antrag senden</button>
-</div>
-
-<p class="note" id="pending" hidden>Dein Antrag wird geprüft. Diese Seite aktualisiert sich automatisch.</p>
+<p class="note" id="pending" hidden>Deine Registrierung wird geprüft. Diese Seite aktualisiert sich automatisch.</p>
 <p class="err" id="err"></p>
 
 <div id="ok" hidden>
@@ -69,7 +63,7 @@ function renderUsage(u) {
 
 let poll;
 function connected() {
-  ['login','reg','apply','pending'].forEach(i => show(i, false));
+  ['login','reg','pending'].forEach(i => show(i, false));
   show('ok'); $('err').textContent = ''; clearInterval(poll);
   const refresh = () => api('/api/usage').then(r => renderUsage(r.usage));
   refresh(); setInterval(refresh, 15000);
@@ -78,13 +72,13 @@ function connected() {
 function setup(s) {
   const m = s.methods;
   show('code', m.code); show('acct', m.account);
-  show('showReg', m.register); show('showApply', m.apply && s.application === 'none');
+  show('showReg', m.register && s.registration === 'none'); show('rMsg', m.approval);
   show('login', true);
-  if (s.application === 'pending') {
+  if (s.registration === 'pending') {
     show('pending'); show('login', false);
     poll = poll || setInterval(() => api('/api/status').then(r => r.authenticated ? connected() : null), 4000);
-  } else if (s.application === 'rejected') {
-    $('err').textContent = 'Dein Antrag wurde abgelehnt.';
+  } else if (s.registration === 'rejected') {
+    $('err').textContent = 'Deine Registrierung wurde abgelehnt.';
   }
   if (s.usage && s.usage.exceeded) $('err').textContent = s.usage.reason;   // e.g. "Datenlimit erreicht"
 }
@@ -98,19 +92,15 @@ $('go').onclick = async () => {
   r.ok ? connected() : $('err').textContent = r.message;
 };
 $('showReg').onclick = () => { show('login', false); show('reg'); };
-$('showApply').onclick = () => { show('login', false); show('apply'); };
 $('regGo').onclick = async () => {
   // username/password are optional; every other field (email, name, phone ...) is stored with the record
-  const r = await api('/api/register', {username: $('rUser').value, password: $('rPass').value, email: $('rMail').value, name: $('rName').value});
+  const r = await api('/api/register', {username: $('rUser').value, password: $('rPass').value, email: $('rMail').value, name: $('rName').value, message: $('rMsg').value});   // message = application text (shown to the admin)
   if (!r.ok) $('err').textContent = r.message;
   else if (r.authenticated) connected();
-  else $('err').textContent = 'Gespeichert. Dein Konto muss noch freigegeben werden.';
-};
-$('applyGo').onclick = async () => {
-  const r = await api('/api/apply', {name: $('aName').value, email: $('aMail').value, message: $('aMsg').value});
-  if (!r.ok) { $('err').textContent = r.message; return; }
-  show('apply', false); show('pending');
-  poll = setInterval(() => api('/api/status').then(s => s.authenticated ? connected() : null), 4000);   // accepted => logged in automatically
+  else {   // needs admin approval: wait, we get logged in automatically once it is accepted
+    show('reg', false); show('pending');
+    poll = setInterval(() => api('/api/status').then(s => s.authenticated ? connected() : null), 4000);
+  }
 };
 </script>
 </body>

@@ -6,7 +6,7 @@ Built with Kotlin, Jetpack Compose (Material 3 Expressive), libsu and NanoHTTPD.
 
 * Concept / spec: [`docs/spec/backend.md`](docs/spec/backend.md), [`docs/spec/Ui.md`](docs/spec/Ui.md)
 * Authentication design: [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md)
-* **Build your own portal site** (API, theming, limits, application form): [`docs/CUSTOM_PORTAL.md`](docs/CUSTOM_PORTAL.md)
+* **Build your own portal site** (API, theming, limits, applications): [`docs/CUSTOM_PORTAL.md`](docs/CUSTOM_PORTAL.md)
 
 ## How it works
 
@@ -21,7 +21,7 @@ Built with Kotlin, Jetpack Compose (Material 3 Expressive), libsu and NanoHTTPD.
 | Storage | JSON files in app-private storage (devices, accounts) + SharedPreferences (settings) |
 
 Features: data/time limits (daily/weekly/monthly/custom/total, per device, username or both), blacklist for devices and usernames,
-registration and an admin-reviewed application form, themed custom sites.
+registration with an optional admin-reviewed application text, themed custom sites.
 
 Not implemented / known limits: no TLS interception (HTTPS before login is rejected or dropped),
 no DHCP option 114 (the RFC 8908 endpoint exists at `/captive-api`).
@@ -47,7 +47,7 @@ Local build: `./gradlew assembleDebug` (JDK 17, Android SDK 36).
 1. Grant root (Magisk / KernelSU) – *Mehr → Root-Zugriff*.
 2. Switch on the Android hotspot.
 3. *Start → Portal starten*. Connected clients appear under *Geräte*; toggle the switch to allow/revoke manually.
-4. Style the page under *Design* (title, greeting, accent) or import your own HTML/ZIP. Access code, accounts and applications live under *Mehr → Zugang & Konten*, quotas under *Mehr → Limits*.
+4. Style the page under *Design* (title, greeting, accent) or import your own HTML/ZIP. Access code, accounts and registrations live under *Mehr → Zugang & Konten*, quotas under *Mehr → Limits*.
 5. *Mehr → iptables-Regeln zurücksetzen* removes every rule and stops the service.
 
 Android requires a minimum of API 26. Dynamic color is used on Android 12+, otherwise the Coral theme.

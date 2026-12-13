@@ -37,7 +37,6 @@ data class PortalSettings(
     val customSiteName: String? = null,
     val customSiteBytes: Long = 0L,
     val customSiteImportedAt: Long = 0L,
-    val applicationsEnabled: Boolean = false,
     val customThemeEnabled: Boolean = true, // custom sites may use title/greeting/accent (placeholders + API)
     val limitDataMb: Int = 0,          // 0 = unlimited
     val limitTimeMin: Int = 0,         // 0 = unlimited
@@ -55,7 +54,7 @@ data class PortalConfig(
     val codeRequired: Boolean,
     val accountsEnabled: Boolean,
     val selfRegistration: Boolean,
-    val applicationsEnabled: Boolean,
+    val approvalRequired: Boolean,
     val hasCustomSite: Boolean,
 )
 
@@ -84,7 +83,7 @@ private fun PortalSettings.toConfigRaw() = PortalConfig(
     codeRequired = codeRequired && accessCode.isNotBlank(),
     accountsEnabled = accountsEnabled,
     selfRegistration = selfRegistration,
-    applicationsEnabled = applicationsEnabled,
+    approvalRequired = selfRegistration && !autoApproveRegistrations,
     hasCustomSite = customSiteName != null,
 )
 
@@ -162,7 +161,7 @@ data class Account(
     val dataLimitMb: Int = -1,
     val timeLimitMin: Int = -1,
 ) {
-    val isApplication: Boolean get() = source == "application"
+    val isApplication: Boolean get() = source == "application" || source == "portal"
     val pending: Boolean get() = !approved && !rejected
     val canLogin: Boolean get() = !username.isNullOrBlank() && !hash.isNullOrBlank()
 

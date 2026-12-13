@@ -37,7 +37,6 @@ class SettingsRepository(context: Context) {
             customSiteName = prefs.getString("customSiteName", null),
             customSiteBytes = prefs.getLong("customSiteBytes", 0L),
             customSiteImportedAt = prefs.getLong("customSiteAt", 0L),
-            applicationsEnabled = prefs.getBoolean("applicationsEnabled", d.applicationsEnabled),
             customThemeEnabled = prefs.getBoolean("customThemeEnabled", d.customThemeEnabled),
             limitDataMb = prefs.getInt("limitDataMb", d.limitDataMb),
             limitTimeMin = prefs.getInt("limitTimeMin", d.limitTimeMin),
@@ -68,7 +67,6 @@ class SettingsRepository(context: Context) {
             .putString("customSiteName", s.customSiteName)
             .putLong("customSiteBytes", s.customSiteBytes)
             .putLong("customSiteAt", s.customSiteImportedAt)
-            .putBoolean("applicationsEnabled", s.applicationsEnabled)
             .putBoolean("customThemeEnabled", s.customThemeEnabled)
             .putInt("limitDataMb", s.limitDataMb)
             .putInt("limitTimeMin", s.limitTimeMin)
@@ -155,7 +153,7 @@ class AccountRepository(file: File, scope: CoroutineScope) {
         store.modify(id, null) { it.copy(dataLimitMb = dataMb, timeLimitMin = timeMin) }
     }
 
-    /** Latest application filed from [mac]. */
+    /** Latest registration (pending or decided) filed from [mac]. */
     fun applicationFor(mac: String): Account? =
         store.snapshot().filter { it.isApplication && it.deviceMac == mac }.maxByOrNull { it.createdAt }
 

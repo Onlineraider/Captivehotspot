@@ -26,6 +26,10 @@ object Strings {
 
     private val EN: Map<String, String> = mapOf(
         // design pass additions
+        "1 Bewerbung wartet auf Entscheidung" to "1 application awaiting decision", "%d Bewerbungen warten auf Entscheidung" to "%d applications awaiting decision",
+        "Aus: Gäste schreiben einen Bewerbungstext, du entscheidest" to "Off: guests write an application text, you decide",
+        "Bewerbungstext" to "Application text", "Deine Registrierung wurde noch nicht freigegeben." to "Your registration has not been approved yet.",
+        "Deine Registrierung wurde abgelehnt." to "Your registration was declined.", "Deine Registrierung wird bereits geprüft." to "Your registration is already being reviewed.",
         "Netzwerk" to "Network",
         "Zugang" to "Access",
         "Anmeldung" to "Sign-in",

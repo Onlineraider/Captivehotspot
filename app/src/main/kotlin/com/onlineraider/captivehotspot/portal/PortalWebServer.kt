@@ -100,7 +100,6 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             "/api/status" -> json(200, statusJson(client, authorized))
             "/api/login" -> postOnly(session) { p -> authJson(g.auth.login(client, p), client.lang) }
             "/api/register" -> postOnly(session) { p -> authJson(g.auth.register(client, p), client.lang) }
-            "/api/apply" -> postOnly(session) { p -> authJson(g.auth.apply(client, p), client.lang) }
             "/api/usage" -> json(200, JSONObject().put("ok", true).put("usage", usageJson(client)))
             "/api/theme.css" -> text(ok, "text/css; charset=utf-8", themeCss(client))
             "/api/logout" -> postOnly(session) { _ ->
@@ -171,7 +170,7 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             put("greeting", cfg.greeting)
             put("accent", cfg.color.hex)
             put("methods", PortalPages.methodsJson(cfg))
-            put("application", g.auth.applicationState(client.mac))
+            put("registration", g.auth.registrationState(client.mac))
             put("usage", usageJson(client))
             put("timeoutMinutes", s.sessionTimeoutMin)
             val exp = if (authorized && dev != null) Policy.expiresAt(dev, s) else null

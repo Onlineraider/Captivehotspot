@@ -1,7 +1,7 @@
 # Building your own portal site
 
 Everything a custom captive portal page needs is documented here: how to import it, theming,
-the JSON API (login, registration, application form, usage/limits), and a complete example.
+the JSON API (login, registration (with optional application text), usage/limits), and a complete example.
 For the security model see [`AUTHENTICATION.md`](AUTHENTICATION.md).
 
 ## 1. Import
@@ -45,14 +45,15 @@ readable) and `message` (German, ready to show).
   "ok": true, "authenticated": false, "preview": false, "blocked": false,
   "ip": "192.168.43.12", "mac": "aa:bb:cc:11:22:33",
   "mode": "custom", "title": "Café WLAN", "greeting": "Hallo!", "accent": "#6750A4",
-  "methods": { "open": false, "code": true, "account": true, "register": false, "apply": true },
-  "application": "none",
+  "methods": { "open": false, "code": true, "account": true, "register": true, "approval": true },
+  "registration": "none",
   "usage": { "...": "see /api/usage" },
   "timeoutMinutes": 60, "expiresAt": null
 }
 ```
 * `methods` tells you which forms to show. `open:true` = nothing configured, an empty login succeeds.
-* `application`: `none | pending | approved | rejected` for this device (see §5).
+* `methods.approval`: registration must be accepted by the admin → show an application text field (`message`).
+* `registration`: `none | pending | approved | rejected` for this device (see §5).
 * `expiresAt`: epoch **seconds** when the session ends, or `null`.
 
 ### `POST /api/login`
@@ -63,7 +64,7 @@ Fields (all optional): `code`, `username`, `password`.
 |---|---|---|
 | 401 | `invalid_credentials` | wrong code / user / password |
 | 403 | `blocked` | device or username is blacklisted |
-| 403 | `not_approved` / `rejected` | account/application not accepted (yet) / declined |
+| 403 | `not_approved` / `rejected` | registration not accepted (yet) / declined |
 | 403 | `limit_reached` | data or time limit used up; `message` includes the reset time |
 | 429 | `rate_limited` | too many attempts; `retryAfter` seconds |
 | 400 | `unknown_device` | MAC could not be determined – reconnect the Wi-Fi |
@@ -73,14 +74,10 @@ Needs *Registrierung über Portal erlauben*. Stores a record in the app (*Zugang
 *Registrierungen automatisch freigeben* is on – logs the device in.
 Fields: `username` (3–64, unique, optional), `password` (6–128, needs `username`, optional), plus
 any custom fields (`email`, `name`, `phone`, …; key `[A-Za-z0-9_.-]{1,32}`, ≤ 16 fields, values ≤ 256 chars).
-Response: `{"ok":true,"approved":true,"authenticated":true}`; errors: `bad_username`, `bad_password`,
-`username_taken` (409), `registration_disabled` (403), `bad_request`.
-
-### `POST /api/apply`  (application form / Antrag)
-Needs *Anträge erlauben*; works **even when registration is off**. Same fields as `/api/register`
-(typically `name`, `email`, `message`, optionally `username` + `password`). The record is always
-stored as *pending*; the admin accepts or rejects it in the app. Errors: `applications_disabled`,
-`already_pending` (409), `already_approved` (409), `blocked`, `rate_limited`.
+The field **`message`** is the *application text* (≤ 1000 chars) and is shown prominently to the admin.
+Response: `{"ok":true,"approved":true,"authenticated":true}`; with admin approval required
+`approved` and `authenticated` are `false` (see §5). Errors: `bad_username`, `bad_password`,
+`username_taken` (409), `registration_disabled` (403), `already_pending` (409), `bad_request`.
 
 ### `GET /api/usage`
 ```json
@@ -122,15 +119,20 @@ RFC 8908 document: `captive`, `user-portal-url`, `seconds-remaining`.
   answers `limit_reached`. At the next reset access returns automatically (no new login needed).
 * Admins can reset counters per device/user or all at once.
 
-## 5. Application form (Anträge)
+## 5. Applications (registration that needs approval)
 
-1. Enable *Anträge erlauben* (*Zugang & Konten*). Registration can stay off.
-2. Your page shows a form when `methods.apply` is true and posts it to `/api/apply`.
-3. The app lists it under *Zugang & Konten* as *Antrag · wartet auf Entscheidung*; open it and choose
-   **Annehmen** or **Ablehnen** (or flip its switch).
-4. Poll `/api/status`: `application` becomes `approved` and – as soon as the applicant's device talks to
+There is no separate form: an application is a normal registration while *Automatisch freigeben* is off.
+
+1. Enable *Registrierung* and switch *Automatisch freigeben* off (*Zugang & Konten*).
+2. `/api/status` then reports `methods.register: true` and `methods.approval: true`. Show your
+   registration form with an extra text field and send it as `message` (the *Bewerbungstext*).
+3. `/api/register` answers `approved:false`; the record is *pending*. The app lists it under
+   *Zugang & Konten* as *Registrierung · wartet auf Entscheidung* (the text is shown in the detail
+   sheet); the admin chooses **Annehmen** or **Ablehnen**.
+4. Poll `/api/status`: `registration` becomes `approved` and – as soon as the applicant's device talks to
    the portal again – `authenticated` turns `true` automatically (no password needed). If the
-   application included `username` + `password`, those also work for later logins from other devices.
+   registration included `username` + `password`, those also work for later logins from other devices.
+   `rejected` means the admin declined.
 
 ## 6. Blacklist
 
@@ -148,20 +150,20 @@ const api = (p, b) => fetch(p, {method: b ? 'POST' : 'GET', headers: {'Content-T
                                 body: b ? JSON.stringify(b) : undefined}).then(r => r.json());
 api('/api/status').then(s => {
   if (s.authenticated) return show('connected');
-  if (s.methods.apply && s.application === 'none') showApplyForm();
+  if (s.methods.register && s.registration === 'none') showRegisterForm(s.methods.approval);
 });
 async function login(code) { const r = await api('/api/login', {code}); r.ok ? show('connected') : alert(r.message); }
-async function apply(name, email) { const r = await api('/api/apply', {name, email}); alert(r.ok ? 'Sent' : r.message); }
+async function register(username, password, message) { const r = await api('/api/register', {username, password, message}); alert(r.ok ? 'Sent' : r.message); }
 </script>
 ```
-A full page with login, registration, application form, usage display and polling is in
+A full page with login, registration with application text, usage display and polling is in
 [`examples/custom-portal/index.html`](examples/custom-portal/index.html).
 
 ## Languages
 
 The app UI follows the device language (German → German, every other language → English).
 The portal API picks the language of the *client* from its `Accept-Language` header: `message` fields
-of `/api/login`, `/api/register` and `/api/apply`, the default title (when it was not changed in the
+of `/api/login` and `/api/register`, the default title (when it was not changed in the
 app) and `{{title}}` / `--portal-title` come back in German or English. Error `error` codes
 (`invalid_credentials`, `limit_reached`, …) are language independent – use them in your own site to
 show your own texts. `/api/status` additionally returns `"lang": "de" | "en"`.
