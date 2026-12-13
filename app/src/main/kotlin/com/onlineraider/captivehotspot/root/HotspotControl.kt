@@ -25,7 +25,7 @@ object HotspotControl {
         else -> null
     }
 
-    suspend fun start(ssid: String, sec: HotspotSecurity, pass: String, band: String, manualIface: String): HotspotStartResult {
+    suspend fun start(ssid: String, sec: HotspotSecurity, pass: String, band: String, manualIface: String?): HotspotStartResult {
         validate(ssid, sec, pass, band)?.let { return HotspotStartResult(null, it) }
         val pw = if (sec.needsPassword) " ${q(pass)}" else ""
         val (_, out) = RootShell.run("$CMD wifi start-softap ${q(ssid)} ${sec.arg}$pw -b $band 2>&1")
