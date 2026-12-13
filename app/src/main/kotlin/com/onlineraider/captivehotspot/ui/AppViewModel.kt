@@ -235,6 +235,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val usageRecords = g.limits.records
 
+    // ------------------------------------------------------------ VPN routing
+
+    val vpnStatus = g.vpnStatus
+    suspend fun probeVpn(): com.onlineraider.captivehotspot.root.VpnStatus = withContext(Dispatchers.IO) {
+        val d = com.onlineraider.captivehotspot.root.VpnDetect
+        com.onlineraider.captivehotspot.root.VpnStatus(d.detect(g.settings.value.vpnInterface), d.module(), d.externalRouting(), 0, true)
+    }
+    fun setVpnEnabled(on: Boolean) {
+        g.settings.update { copy(vpnEnabled = on) }
+        if (!on) viewModelScope.launch { g.releaseVpnModule() }
+    }
+    fun setVpnDefault(on: Boolean) = g.settings.update { copy(vpnDefault = on) }
+    fun setVpnKillSwitch(on: Boolean) = g.settings.update { copy(vpnKillSwitch = on) }
+    /** Returns false if [name] is not a valid interface name. */
+    fun setVpnInterface(name: String): Boolean {
+        val n = name.trim()
+        if (n.isNotEmpty() && !Regex("^[A-Za-z0-9_.-]{1,15}$").matches(n)) return false
+        g.settings.update { copy(vpnInterface = n) }
+        return true
+    }
+    fun setDeviceVpn(mac: String, v: Int) { g.devices.update(mac) { it.copy(vpn = v) } }
+    fun setAccountVpn(id: String, v: Int) = g.accounts.setVpn(id, v)
+    fun vpnFor(d: com.onlineraider.captivehotspot.data.Device) = g.vpnFor(d)
+    fun switchModuleOff() {
+        viewModelScope.launch {
+            if (com.onlineraider.captivehotspot.root.VpnDetect.moduleOff()) {
+                g.settings.vpnModuleWasOn = true
+                say("VPN-Tether-Modul ausgeschaltet.")
+            } else say("Modul konnte nicht ausgeschaltet werden.")
+        }
+    }
+
     // ------------------------------------------------------------ web filter & domain log
 
     fun setWebLog(on: Boolean) = g.settings.update { copy(webLogEnabled = on) }

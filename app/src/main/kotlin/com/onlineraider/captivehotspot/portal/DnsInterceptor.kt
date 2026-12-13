@@ -131,8 +131,15 @@ class DnsInterceptor(private val port: Int) {
                 if (blocked) return sinkhole(query, q)
             }
         }
-        return if (tcp) forwardTcp(query) else forward(query)
+        val vpn = g.rules.isVpnClient(mac)
+        return if (tcp) forwardTcp(query, vpn) else forward(query, vpn)
     }
+
+    /** The phone's VPN network, to send DNS queries of VPN clients through the tunnel (null if none). */
+    private fun vpnNetwork(): android.net.Network? = runCatching {
+        val cm = CaptiveApp.graph.app.getSystemService(android.net.ConnectivityManager::class.java)
+        cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true }
+    }.getOrNull()
 
     /** MAC of [ip] if it may use the internet right now (race: login just happened, rules not yet in place). */
     private fun authorizedMac(ip: String): String? = runBlocking {
@@ -144,11 +151,15 @@ class DnsInterceptor(private val port: Int) {
         mac
     }
 
-    private fun forward(query: ByteArray): ByteArray? {
+    private fun forward(query: ByteArray, viaVpn: Boolean = false): ByteArray? {
+        val net = if (viaVpn) vpnNetwork() else null
+        // VPN client but no VPN network: with the kill switch the lookup must fail instead of leaking
+        if (viaVpn && net == null && CaptiveApp.graph.settings.value.vpnKillSwitch) return null
         for (up in UPSTREAMS) {
             try {
                 DatagramSocket().use { u ->
                     u.soTimeout = 2000
+                    net?.bindSocket(u)
                     u.connect(InetAddress.getByName(up), 53)
                     u.send(DatagramPacket(query, query.size))
                     val b = ByteArray(4096)
@@ -162,10 +173,13 @@ class DnsInterceptor(private val port: Int) {
         return null
     }
 
-    private fun forwardTcp(query: ByteArray): ByteArray? {
+    private fun forwardTcp(query: ByteArray, viaVpn: Boolean = false): ByteArray? {
+        val net = if (viaVpn) vpnNetwork() else null
+        if (viaVpn && net == null && CaptiveApp.graph.settings.value.vpnKillSwitch) return null
         for (up in UPSTREAMS) {
             try {
                 Socket().use { u ->
+                    net?.bindSocket(u)
                     u.connect(InetSocketAddress(up, 53), 2000)
                     u.soTimeout = 3000
                     val out = u.getOutputStream()

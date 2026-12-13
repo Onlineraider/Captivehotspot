@@ -55,6 +55,29 @@ class AppGraph(val app: Application) {
     @Volatile var previewConfig: PortalConfig? = null
     val ipToMac = ConcurrentHashMap<String, String>()
 
+    val vpnStatus = MutableStateFlow(com.onlineraider.captivehotspot.root.VpnStatus())
+
+    /**
+     * Should this device's traffic go through the VPN? Device setting first, then the setting of the
+     * account it is logged in with, then the global default. Always false while the feature is off.
+     */
+    fun vpnFor(d: Device?): Boolean {
+        val s = settings.value
+        if (!s.vpnEnabled || d == null) return false
+        if (d.vpn >= 0) return d.vpn == 1
+        val a = d.authUser?.let { accounts.findByUsername(it) }
+        if (a != null && a.vpn >= 0) return a.vpn == 1
+        return s.vpnDefault
+    }
+
+    /** Switches the Magisk VPN Tether module back on if this app had to switch it off. */
+    suspend fun releaseVpnModule() {
+        if (settings.vpnModuleWasOn) {
+            settings.vpnModuleWasOn = false
+            com.onlineraider.captivehotspot.root.VpnDetect.moduleOn()
+        }
+    }
+
     /** True if the username bound to this device is blacklisted. */
     fun accountBlocked(d: Device?): Boolean =
         d?.authUser?.let { accounts.findByUsername(it)?.blocked == true } == true

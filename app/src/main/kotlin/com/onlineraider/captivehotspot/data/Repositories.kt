@@ -48,6 +48,10 @@ class SettingsRepository(context: Context) {
             webFilterEnabled = prefs.getBoolean("webFilterEnabled", d.webFilterEnabled),
             blockEncryptedDns = prefs.getBoolean("blockEncryptedDns", d.blockEncryptedDns),
             customRules = prefs.getString("customRules", d.customRules)!!,
+            vpnEnabled = prefs.getBoolean("vpnEnabled", d.vpnEnabled),
+            vpnDefault = prefs.getBoolean("vpnDefault", d.vpnDefault),
+            vpnKillSwitch = prefs.getBoolean("vpnKillSwitch", d.vpnKillSwitch),
+            vpnInterface = prefs.getString("vpnInterface", d.vpnInterface)!!,
             filterLists = runCatching {
                 val arr = org.json.JSONArray(prefs.getString("filterLists", "[]")!!)
                 (0 until arr.length()).map { FilterList.fromJson(arr.getJSONObject(it)) }
@@ -87,9 +91,18 @@ class SettingsRepository(context: Context) {
             .putBoolean("webFilterEnabled", s.webFilterEnabled)
             .putBoolean("blockEncryptedDns", s.blockEncryptedDns)
             .putString("customRules", s.customRules)
+            .putBoolean("vpnEnabled", s.vpnEnabled)
+            .putBoolean("vpnDefault", s.vpnDefault)
+            .putBoolean("vpnKillSwitch", s.vpnKillSwitch)
+            .putString("vpnInterface", s.vpnInterface)
             .putString("filterLists", org.json.JSONArray(s.filterLists.map { it.toJson() }).toString())
             .apply()
     }
+
+    /** True if this app switched the Magisk "VPN Tether" module off and should switch it on again later. */
+    var vpnModuleWasOn: Boolean
+        get() = prefs.getBoolean("vpnModuleWasOn", false)
+        set(v) { prefs.edit().putBoolean("vpnModuleWasOn", v).apply() }
 
     /** Persisted so a crash while offload was disabled can still be reverted ("null" = was unset). */
     var offloadBackup: String?
@@ -166,6 +179,10 @@ class AccountRepository(file: File, scope: CoroutineScope) {
 
     fun setLimits(id: String, dataMb: Int, timeMin: Int) {
         store.modify(id, null) { it.copy(dataLimitMb = dataMb, timeLimitMin = timeMin) }
+    }
+
+    fun setVpn(id: String, vpn: Int) {
+        store.modify(id, null) { it.copy(vpn = vpn) }
     }
 
     /** Latest registration (pending or decided) filed from [mac]. */

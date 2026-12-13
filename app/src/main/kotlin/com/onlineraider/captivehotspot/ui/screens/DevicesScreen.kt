@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.onlineraider.captivehotspot.ui.components.Caption
+import com.onlineraider.captivehotspot.ui.components.ChoiceRow
+import com.onlineraider.captivehotspot.ui.components.indexToVpn
+import com.onlineraider.captivehotspot.ui.components.vpnToIndex
 import com.onlineraider.captivehotspot.ui.components.DetailSheet
 import com.onlineraider.captivehotspot.ui.components.SectionHeader
 import com.onlineraider.captivehotspot.ui.components.SheetHeader
@@ -79,7 +82,8 @@ fun DevicesScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 sorted.forEachIndexed { i, d ->
                     val online = d.mac in portal.presentMacs
                     val ipText = (if (online) d.ip ?: "–" else Strings.tr("offline")) +
-                        vm.deviceStatus(d).also { usage.size }.let { st -> if (st == "Authentifiziert" || st == "Wartet auf Login") "" else " · ${Strings.tr(st)}" }
+                        vm.deviceStatus(d).also { usage.size }.let { st -> if (st == "Authentifiziert" || st == "Wartet auf Login") "" else " · ${Strings.tr(st)}" } +
+                        (if (settings.vpnEnabled && vm.vpnFor(d)) " · VPN" else "")
                     ListRow(
                         headline = d.displayName,
                         supporting = "${d.mac} · $ipText",
@@ -109,6 +113,8 @@ private fun DeviceSheet(vm: AppViewModel, d: Device, onDismiss: () -> Unit) {
     var name by remember(d.mac) { mutableStateOf(d.name.orEmpty()) }
     var dataText by remember(d.mac) { mutableStateOf(overrideText(d.dataLimitMb)) }
     var timeText by remember(d.mac) { mutableStateOf(overrideText(d.timeLimitMin)) }
+    var vpnSel by remember(d.mac) { mutableStateOf(d.vpn) }
+    val vpnOn = vm.settings.collectAsStateWithLifecycle().value.vpnEnabled
     val st = vm.limitStatus(d)
     val df = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
     DetailSheet(onDismiss) {
@@ -122,6 +128,10 @@ private fun DeviceSheet(vm: AppViewModel, d: Device, onDismiss: () -> Unit) {
         SectionHeader("Eigene Limits", inset = 4.dp)
         OverrideFields(dataText, { dataText = it }, timeText, { timeText = it })
         TextButton(onClick = { vm.resetUsage("mac", d.mac) }) { Text("Nutzung zurücksetzen") }
+        if (vpnOn) {
+            SectionHeader("Verbindung", inset = 4.dp)
+            ChoiceRow(listOf("Standard", "VPN", "Direkt"), vpnToIndex(vpnSel), { vpnSel = indexToVpn(it) })
+        }
         ListRow("Sperren", "Dauerhaft kein Zugriff (Blacklist)", Icons.Rounded.Block, stackedShape(0, 1)) {
             Switch(checked = d.blocked, onCheckedChange = { vm.setDeviceBlocked(d.mac, it) })
         }
@@ -138,6 +148,7 @@ private fun DeviceSheet(vm: AppViewModel, d: Device, onDismiss: () -> Unit) {
             Button(
                 onClick = {
                     vm.renameDevice(d.mac, name)
+                    if (vpnSel != d.vpn) vm.setDeviceVpn(d.mac, vpnSel)
                     val dd = parseOverride(dataText)
                     val tt = parseOverride(timeText)
                     if (dd != null && tt != null) vm.setDeviceLimits(d.mac, dd, tt)

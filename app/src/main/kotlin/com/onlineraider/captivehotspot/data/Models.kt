@@ -49,6 +49,10 @@ data class PortalSettings(
     val blockEncryptedDns: Boolean = true,   // keep clients from bypassing the filter via DoT/DoH
     val customRules: String = "",
     val filterLists: List<FilterList> = emptyList(),
+    val vpnEnabled: Boolean = false,         // route hotspot clients through the phone's VPN (per client)
+    val vpnDefault: Boolean = true,          // clients without their own setting use the VPN
+    val vpnKillSwitch: Boolean = true,       // VPN clients get no internet while the VPN is down
+    val vpnInterface: String = "",           // empty = auto-detect (tun*/wg*/ppp*/tap*)
 )
 
 /** A subscribed filter list (Adblock/uBlock syntax or hosts file), stored on disk by [id]. */
@@ -128,6 +132,7 @@ data class Device(
     val lastSeen: Long = 0L,
     val dataLimitMb: Int = -1, // -1 = use global default, 0 = unlimited
     val timeLimitMin: Int = -1,
+    val vpn: Int = -1,         // -1 = inherit, 0 = direct, 1 = through the VPN
 ) {
     val displayName: String get() = name?.takeIf { it.isNotBlank() } ?: "Unbekanntes Gerät"
 
@@ -145,6 +150,7 @@ data class Device(
         put("lastSeen", lastSeen)
         put("dataLimitMb", dataLimitMb)
         put("timeLimitMin", timeLimitMin)
+        put("vpn", vpn)
     }
 
     companion object {
@@ -165,6 +171,7 @@ data class Device(
                 lastSeen = o.optLong("lastSeen"),
                 dataLimitMb = o.optInt("dataLimitMb", -1),
                 timeLimitMin = o.optInt("timeLimitMin", -1),
+                vpn = o.optInt("vpn", -1),
             )
         }
     }
@@ -187,6 +194,7 @@ data class Account(
     val rejected: Boolean = false,   // application was declined
     val dataLimitMb: Int = -1,
     val timeLimitMin: Int = -1,
+    val vpn: Int = -1,         // -1 = inherit, 0 = direct, 1 = through the VPN
 ) {
     val isApplication: Boolean get() = source == "application" || source == "portal"
     val pending: Boolean get() = !approved && !rejected
@@ -208,6 +216,7 @@ data class Account(
         put("rejected", rejected)
         put("dataLimitMb", dataLimitMb)
         put("timeLimitMin", timeLimitMin)
+        put("vpn", vpn)
     }
 
     companion object {
@@ -234,6 +243,7 @@ data class Account(
                 rejected = o.optBoolean("rejected"),
                 dataLimitMb = o.optInt("dataLimitMb", -1),
                 timeLimitMin = o.optInt("timeLimitMin", -1),
+                vpn = o.optInt("vpn", -1),
             )
         }
     }

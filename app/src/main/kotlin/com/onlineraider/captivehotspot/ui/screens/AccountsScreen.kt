@@ -32,6 +32,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.size
 import com.onlineraider.captivehotspot.ui.components.Caption
+import com.onlineraider.captivehotspot.ui.components.ChoiceRow
+import com.onlineraider.captivehotspot.ui.components.indexToVpn
+import com.onlineraider.captivehotspot.ui.components.vpnToIndex
 import com.onlineraider.captivehotspot.ui.components.DetailSheet
 import com.onlineraider.captivehotspot.ui.components.SectionHeader
 import com.onlineraider.captivehotspot.ui.components.SheetHeader
@@ -253,6 +256,8 @@ private fun AccountSheet(vm: AppViewModel, a: Account, onDismiss: () -> Unit) {
     var dataText by remember(a.id) { mutableStateOf(overrideText(a.dataLimitMb)) }
     var timeText by remember(a.id) { mutableStateOf(overrideText(a.timeLimitMin)) }
     val st = a.username?.let { vm.userLimitStatus(it) }
+    var vpnSel by remember(a.id) { mutableStateOf(a.vpn) }
+    val vpnOn = vm.settings.collectAsStateWithLifecycle().value.vpnEnabled
     DetailSheet(onDismiss) {
         SheetHeader(accountIcon(a), a.username ?: "Eintrag", statusLine(a))
         a.fields["message"]?.let { msg ->
@@ -276,6 +281,10 @@ private fun AccountSheet(vm: AppViewModel, a: Account, onDismiss: () -> Unit) {
             OverrideFields(dataText, { dataText = it }, timeText, { timeText = it })
             TextButton(onClick = { vm.resetUsage("user", a.username) }) { Text("Nutzung zurücksetzen") }
         }
+        if (vpnOn && a.username != null) {
+            SectionHeader("Verbindung", inset = 4.dp)
+            ChoiceRow(listOf("Standard", "VPN", "Direkt"), vpnToIndex(vpnSel), { vpnSel = indexToVpn(it) })
+        }
         ListRow("Sperren", "Kein Zugriff, auch nicht über andere Geräte", Icons.Rounded.Block, stackedShape(0, 1)) {
             Switch(checked = a.blocked, onCheckedChange = { vm.setAccountBlocked(a.id, it) })
         }
@@ -295,6 +304,7 @@ private fun AccountSheet(vm: AppViewModel, a: Account, onDismiss: () -> Unit) {
                     val d = parseOverride(dataText)
                     val t = parseOverride(timeText)
                     if (d != null && t != null) vm.setAccountLimits(a.id, d, t)
+                    if (vpnSel != a.vpn) vm.setAccountVpn(a.id, vpnSel)
                     onDismiss()
                 },
                 modifier = Modifier.heightIn(min = 56.dp),

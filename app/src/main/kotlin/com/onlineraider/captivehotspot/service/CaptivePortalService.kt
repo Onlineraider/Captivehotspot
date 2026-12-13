@@ -115,6 +115,8 @@ class CaptivePortalService : Service() {
             withContext(NonCancellable) {
                 g.rules.cleanup()
                 RootShell.run(NetworkRuleManager.cleanupScript())
+                g.releaseVpnModule()
+                g.vpnStatus.value = com.onlineraider.captivehotspot.root.VpnStatus()
                 OffloadControl.restore(g.settings)
                 g.hotspot = null
                 g.ipToMac.clear()
@@ -198,6 +200,7 @@ class CaptivePortalService : Service() {
             if (g.canAccess(d, now)) desired2[mac] = ip
         }
         g.rules.sync(desired2)
+        syncVpn(s, desired2, now)
         if (s.limitDataMb > 0 && !offloadForced && !s.disableOffload) {
             // byte counters only see traffic that is not offloaded to hardware/eBPF
             offloadForced = true
@@ -211,6 +214,33 @@ class CaptivePortalService : Service() {
         )
         updateNotification(Strings.trf("%d Geräte verbunden · %d warten auf Login", present.size, waiting))
         return lastVerify
+    }
+
+    private var lastModuleCheck = 0L
+    private var moduleInfo = com.onlineraider.captivehotspot.root.VpnModule()
+    private var externalRouting: String? = null
+
+    /** Per-client VPN routing; also keeps the Magisk "VPN Tether" module from routing everybody into the VPN. */
+    private suspend fun syncVpn(s: com.onlineraider.captivehotspot.data.PortalSettings, desired: Map<String, String>, now: Long) {
+        if (!s.vpnEnabled) {
+            if (g.rules.hasVpnRules) g.rules.syncVpn(emptyMap(), null, false)
+            g.releaseVpnModule()
+            if (g.vpnStatus.value.checked) g.vpnStatus.value = com.onlineraider.captivehotspot.root.VpnStatus()
+            return
+        }
+        val info = com.onlineraider.captivehotspot.root.VpnDetect.detect(s.vpnInterface)
+        if (now - lastModuleCheck > 15_000) {
+            lastModuleCheck = now
+            moduleInfo = com.onlineraider.captivehotspot.root.VpnDetect.module()
+            if (moduleInfo.active && com.onlineraider.captivehotspot.root.VpnDetect.moduleOff()) {
+                g.settings.vpnModuleWasOn = true
+                moduleInfo = com.onlineraider.captivehotspot.root.VpnDetect.module()
+            }
+            externalRouting = com.onlineraider.captivehotspot.root.VpnDetect.externalRouting()
+        }
+        val want = desired.filter { (mac, _) -> g.vpnFor(g.devices.get(mac)) }
+        g.rules.syncVpn(want, info, s.vpnKillSwitch)
+        g.vpnStatus.value = com.onlineraider.captivehotspot.root.VpnStatus(info, moduleInfo, externalRouting, want.size, true)
     }
 
     private fun updateNotification(text: String) {

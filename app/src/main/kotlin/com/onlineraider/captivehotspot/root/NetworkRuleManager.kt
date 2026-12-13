@@ -31,6 +31,16 @@ class NetworkRuleManager {
     private var dnsRedirect = false
     private var blockDot = false
 
+    /** Per-client VPN routing that is currently in place (mac -> rule). */
+    data class VpnRule(val ip: String, val tun: String?, val table: String?, val kill: Boolean)
+    private val vpnApplied = HashMap<String, VpnRule>()
+    private val needBaseline = HashSet<String>() // byte counters of these clients were rebuilt: re-baseline on next poll
+    @Volatile private var vpnMacs: Set<String> = emptySet()
+
+    /** Is [mac] currently routed through the VPN (or blocked by the kill switch)? Used by the DNS server. */
+    fun isVpnClient(mac: String): Boolean = mac in vpnMacs
+    val hasVpnRules: Boolean get() = vpnApplied.isNotEmpty()
+
     @Volatile var applied: Applied? = null
         private set
     @Volatile var lastError: String? = null
@@ -50,6 +60,7 @@ class NetworkRuleManager {
         RootShell.run(cleanupScript())
         whitelist.clear()
         lastBytes.clear()
+        vpnApplied.clear(); vpnMacs = emptySet(); needBaseline.clear()
         applied = null
         val i = hs.name
         val https = if (httpsBlock) "REJECT --reject-with tcp-reset" else "DROP"
@@ -195,6 +206,105 @@ class NetworkRuleManager {
 
     fun whitelisted(): Map<String, String> = HashMap(whitelist)
 
+    /**
+     * Brings the per-client VPN routing in line with [want] (mac -> ip of clients that should use the VPN).
+     * For every such client: policy route (from <ip> iif <hotspot> -> VPN table), forward accept to/from
+     * the VPN interface, MASQUERADE out of it, DNS through this app, no IPv6 (it would leak) and – with
+     * [kill] – a "prohibit" rule so traffic is dropped instead of leaking when the VPN is down.
+     * Rules sit in our own chains / own ip-rule priorities, so the Magisk VPN Tether module is not touched.
+     */
+    suspend fun syncVpn(want: Map<String, String>, vpn: VpnInfo?, kill: Boolean) = mutex.withLock {
+        val a = applied
+        if (a == null) {
+            vpnApplied.clear(); vpnMacs = emptySet()
+            return@withLock
+        }
+        val hs = a.hotspot.name
+        val cmds = mutableListOf<String>()
+        // Android (or the user) may have dropped our ip rules: check and rebuild if the count is off.
+        if (vpnApplied.isNotEmpty()) {
+            val (_, cnt) = RootShell.run("$IPR rule show | grep -c '^$PREF_ROUTE:'; $IPR rule show | grep -c '^$PREF_KILL:'")
+            val routes = vpnApplied.values.count { it.table != null }
+            val kills = vpnApplied.values.count { it.kill }
+            if (cnt.size >= 2 && (cnt[0].trim().toIntOrNull() != routes || cnt[1].trim().toIntOrNull() != kills)) {
+                for ((mac, r) in vpnApplied) cmds += vpnDelCmds(mac, r.ip)
+                vpnApplied.clear()
+            }
+        }
+        for ((mac, r) in HashMap(vpnApplied)) {
+            val ip = want[mac]
+            val desired = desiredVpnRule(ip, vpn, kill)
+            if (desired != r || whitelist[mac] != r.ip) {
+                cmds += vpnDelCmds(mac, r.ip)
+                vpnApplied.remove(mac)
+                needBaseline += mac
+            }
+        }
+        for ((mac, ip) in want) {
+            if (mac in vpnApplied || whitelist[mac] != ip || !macRe.matches(mac) || !ipRe.matches(ip)) continue
+            val rule = desiredVpnRule(ip, vpn, kill) ?: continue
+            cmds += vpnAddCmds(mac, rule, hs)
+            vpnApplied[mac] = rule
+            needBaseline += mac
+        }
+        vpnMacs = vpnApplied.keys.toSet()
+        if (cmds.isNotEmpty()) RootShell.run(cmds)
+    }
+
+    private fun desiredVpnRule(ip: String?, vpn: VpnInfo?, kill: Boolean): VpnRule? =
+        if (ip == null || (vpn == null && !kill)) null else VpnRule(ip, vpn?.tun, vpn?.table, kill)
+
+    private fun vpnAddCmds(mac: String, r: VpnRule, hs: String): List<String> {
+        val m = if (useMac) "-m mac --mac-source $mac" else ""
+        val tag = "cphvpn-${r.ip}"
+        val cmds = mutableListOf<String>()
+        cmds += vpnDelCmds(mac, r.ip) // idempotent
+        if (r.tun != null && r.table != null) {
+            cmds += "$IPR rule add pref $PREF_ROUTE from ${r.ip} iif $hs lookup ${r.table}"
+            cmds += "$IPT -I CPH_FWD 1 -s ${r.ip} $m -o ${r.tun} -m comment --comment $tag -j ACCEPT"
+            cmds += "$IPT -I CPH_OUT 1 -d ${r.ip} -i ${r.tun} -m state --state RELATED,ESTABLISHED -m comment --comment $tag -j ACCEPT"
+            cmds += "$IPT -t nat -I POSTROUTING 1 -s ${r.ip} -o ${r.tun} -m comment --comment $tag -j MASQUERADE"
+            if (blockDot) { // keep the DoT reject rules above our ACCEPT
+                for ((proto, rej) in listOf("tcp" to "tcp-reset", "udp" to "icmp-port-unreachable")) {
+                    val x = "-s ${r.ip} $m -p $proto --dport 853 -j REJECT --reject-with $rej"
+                    cmds += "while $IPT -D CPH_FWD $x 2>/dev/null; do :; done; $IPT -I CPH_FWD 1 $x"
+                }
+            }
+        }
+        if (r.kill) cmds += "$IPR rule add pref $PREF_KILL from ${r.ip} iif $hs prohibit"
+        // DNS of VPN clients always goes through this app, which asks the resolver over the VPN
+        val dp = applied?.dnsPort ?: 0
+        for (proto in listOf("udp", "tcp")) {
+            val x = "-s ${r.ip} $m -p $proto --dport 53 -j REDIRECT --to-ports $dp"
+            cmds += "$IPT -t nat -C CPH_PRE $x 2>/dev/null || $IPT -t nat -I CPH_PRE 1 $x"
+        }
+        if (useMac) cmds += "$IP6T -I CPH_FWD6 1 -m mac --mac-source $mac -m comment --comment cphvpn6-${mac.replace(":", "")} -j DROP 2>/dev/null; true"
+        cmds += "conntrack -D -s ${r.ip} >/dev/null 2>&1; true" // old flows were NATed on the old path
+        return cmds
+    }
+
+    private fun vpnDelCmds(mac: String, ip: String): List<String> {
+        val tag = "cphvpn-$ip"
+        val d = '$'
+        val cmds = mutableListOf(
+            "while $IPR rule del pref $PREF_ROUTE from $ip 2>/dev/null; do :; done",
+            "while $IPR rule del pref $PREF_KILL from $ip 2>/dev/null; do :; done",
+            "$IPT -S CPH_FWD 2>/dev/null | grep -e "--comment $tag -j" | sed 's/^-A/-D/' | while read -r r; do $IPT ${d}r 2>/dev/null; done",
+            "$IPT -S CPH_OUT 2>/dev/null | grep -e "--comment $tag -j" | sed 's/^-A/-D/' | while read -r r; do $IPT ${d}r 2>/dev/null; done",
+            "$IPT -t nat -S POSTROUTING 2>/dev/null | grep -e "--comment $tag -j" | sed 's/^-A/-D/' | while read -r r; do $IPT -t nat ${d}r 2>/dev/null; done",
+            "$IP6T -S CPH_FWD6 2>/dev/null | grep -e "--comment cphvpn6-${mac.replace(":", "")} -j" | sed 's/^-A/-D/' | while read -r r; do $IP6T ${d}r 2>/dev/null; done; true",
+            "conntrack -D -s $ip >/dev/null 2>&1; true",
+        )
+        if (!dnsRedirect) {
+            val dp = applied?.dnsPort ?: 0
+            val m = if (useMac) "-m mac --mac-source $mac" else ""
+            for (proto in listOf("udp", "tcp")) {
+                cmds += "while $IPT -t nat -D CPH_PRE -s $ip $m -p $proto --dport 53 -j REDIRECT --to-ports $dp 2>/dev/null; do :; done"
+            }
+        }
+        return cmds
+    }
+
     /** New bytes (up + down) per whitelisted MAC since the previous call, read from iptables counters. */
     suspend fun pollBytes(): Map<String, Long> = mutex.withLock {
         if (applied == null || whitelist.isEmpty()) return@withLock emptyMap()
@@ -205,7 +315,7 @@ class NetworkRuleManager {
         fun parse(lines: List<String>, srcColumn: Boolean) {
             for (l in lines) {
                 val t = l.trim().split(Regex("\\s+"))
-                if (t.size < 9 || t[0].toLongOrNull() == null || t[2] != "RETURN") continue
+                if (t.size < 9 || t[0].toLongOrNull() == null || (t[2] != "RETURN" && t[2] != "ACCEPT")) continue
                 val ip = if (srcColumn) t[7] else t[8]
                 if (!ipRe.matches(ip)) continue
                 perIp[ip] = (perIp[ip] ?: 0L) + (t[1].toLongOrNull() ?: 0L)
@@ -216,6 +326,7 @@ class NetworkRuleManager {
         val deltas = HashMap<String, Long>()
         for ((mac, ip) in whitelist) {
             val total = perIp[ip] ?: continue
+            if (needBaseline.remove(mac)) { lastBytes[mac] = total; continue } // counter rules were rebuilt
             val last = lastBytes[mac] ?: 0L
             val d = if (total >= last) total - last else total // counter reset -> start over
             lastBytes[mac] = total
@@ -228,6 +339,7 @@ class NetworkRuleManager {
     suspend fun cleanup(): Boolean = mutex.withLock {
         val (ok, _) = RootShell.run(cleanupScript())
         whitelist.clear()
+        vpnApplied.clear(); vpnMacs = emptySet(); needBaseline.clear()
         applied = null
         ok
     }
@@ -242,7 +354,7 @@ class NetworkRuleManager {
         if (useMac) {
             cmds += "$IP6T -C CPH_FWD6 -m mac --mac-source $mac -j RETURN 2>/dev/null || $IP6T -I CPH_FWD6 1 -m mac --mac-source $mac -j RETURN 2>/dev/null; true"
         }
-        if (dnsRedirect) {
+        if (dnsRedirect || mac in vpnApplied) {
             val dp = applied?.dnsPort ?: 0
             for (proto in listOf("udp", "tcp")) {
                 val r = "-s $ip $m -p $proto --dport 53 -j REDIRECT --to-ports $dp"
@@ -278,6 +390,9 @@ class NetworkRuleManager {
     }
 
     companion object {
+        private const val IPR = "/system/bin/ip"
+        private const val PREF_ROUTE = 20400
+        private const val PREF_KILL = 20401
         private const val IPT = "iptables -w"
         private const val IP6T = "ip6tables -w"
 
@@ -296,6 +411,9 @@ class NetworkRuleManager {
                 block(IPT, "", "INPUT", "CPH_IN"),
                 block(IPT, "", "FORWARD", "CPH_OUT"),
                 block(IP6T, "", "FORWARD", "CPH_FWD6"),
+                "while ${IPR} rule del pref ${PREF_ROUTE} 2>/dev/null; do :; done",
+                "while ${IPR} rule del pref ${PREF_KILL} 2>/dev/null; do :; done",
+                "$IPT -t nat -S POSTROUTING 2>/dev/null | grep -e \"--comment cphvpn-\" | sed 's/^-A/-D/' | while read -r r; do $IPT -t nat ${'$'}r 2>/dev/null; done",
                 "true",
             ).joinToString("\n")
         }

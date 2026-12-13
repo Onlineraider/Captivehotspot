@@ -58,6 +58,7 @@ import com.onlineraider.captivehotspot.ui.screens.PortalDesignScreen
 import com.onlineraider.captivehotspot.ui.screens.PreviewScreen
 import com.onlineraider.captivehotspot.ui.screens.SettingsScreen
 import com.onlineraider.captivehotspot.ui.screens.StartScreen
+import com.onlineraider.captivehotspot.ui.screens.VpnScreen
 import com.onlineraider.captivehotspot.ui.screens.WebActivityScreen
 import com.onlineraider.captivehotspot.ui.screens.WebFilterScreen
 
@@ -70,6 +71,7 @@ enum class Screen(val title: String) {
     Limits("Limits"),
     WebFilter("Web-Filter"),
     WebActivity("Web-Aktivität"),
+    Vpn("VPN-Weiterleitung"),
     Preview("Vorschau"),
 }
 
@@ -123,7 +125,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
         Screen.Start -> Screen.Start
         Screen.Devices -> Screen.Devices
         Screen.Design, Screen.Preview -> Screen.Design
-        Screen.Settings, Screen.Accounts, Screen.Limits, Screen.WebFilter, Screen.WebActivity -> Screen.Settings
+        Screen.Settings, Screen.Accounts, Screen.Limits, Screen.WebFilter, Screen.WebActivity, Screen.Vpn -> Screen.Settings
     }
     val showNav = current == Screen.Start || current == Screen.Devices || current == Screen.Design || current == Screen.Settings
 
@@ -173,10 +175,11 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
                         previewError = vm.startPreview(draft)
                         push(Screen.Preview)
                     })
-                    Screen.Settings -> SettingsScreen(vm, onOpenAccounts = { push(Screen.Accounts) }, onOpenLimits = { push(Screen.Limits) }, onOpenWebFilter = { push(Screen.WebFilter) })
+                    Screen.Settings -> SettingsScreen(vm, onOpenAccounts = { push(Screen.Accounts) }, onOpenLimits = { push(Screen.Limits) }, onOpenWebFilter = { push(Screen.WebFilter) }, onOpenVpn = { push(Screen.Vpn) })
                     Screen.Accounts -> AccountsScreen(vm)
                     Screen.Limits -> LimitsScreen(vm)
                     Screen.WebFilter -> WebFilterScreen(vm, onOpenActivity = { push(Screen.WebActivity) })
+                    Screen.Vpn -> VpnScreen(vm)
                     Screen.WebActivity -> WebActivityScreen(vm, onOpenFilter = { push(Screen.WebFilter) })
                     Screen.Preview -> PreviewScreen(previewError)
                 }

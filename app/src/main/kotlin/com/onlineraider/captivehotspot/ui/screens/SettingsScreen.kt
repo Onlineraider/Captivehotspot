@@ -1,6 +1,7 @@
 package com.onlineraider.captivehotspot.ui.screens
 
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.foundation.layout.height
 import com.onlineraider.captivehotspot.ui.components.SectionHeader
 import com.onlineraider.captivehotspot.Strings
@@ -62,7 +63,7 @@ private val TIMEOUTS = listOf(
 )
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, onOpenWebFilter: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, onOpenWebFilter: () -> Unit, onOpenVpn: () -> Unit, modifier: Modifier = Modifier) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val root by vm.rootStatus.collectAsStateWithLifecycle()
     val portal by vm.portal.collectAsStateWithLifecycle()
@@ -151,7 +152,12 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
                     settings.webLogEnabled -> "Protokoll aktiv"
                     else -> "Aus"
                 },
-                Icons.Rounded.Shield, stackedShape(0, 1), onClick = onOpenWebFilter,
+                Icons.Rounded.Shield, stackedShape(0, 2), onClick = onOpenWebFilter,
+            ) { Icon(Icons.Rounded.ChevronRight, null) }
+            ListRow(
+                "VPN-Weiterleitung",
+                if (settings.vpnEnabled) (if (settings.vpnDefault) "An · Standard: VPN" else "An · Standard: direkt") else "Aus",
+                Icons.Rounded.VpnKey, stackedShape(1, 2), onClick = onOpenVpn,
             ) { Icon(Icons.Rounded.ChevronRight, null) }
         }
 

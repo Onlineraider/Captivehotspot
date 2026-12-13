@@ -140,3 +140,23 @@ fun UnitField(value: String, onChange: (String) -> Unit, label: String, suffix: 
         modifier = modifier,
     )
 }
+
+/** Segmented single-choice control; [selected] is an index into [options] (labels are translated). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChoiceRow(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, label ->
+            androidx.compose.material3.SegmentedButton(
+                selected = i == selected,
+                onClick = { onSelect(i) },
+                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, options.size),
+                label = { Text(label, maxLines = 1) },
+            )
+        }
+    }
+}
+
+/** -1 inherit / 1 VPN / 0 direct  <->  segment index 0 / 1 / 2 */
+fun vpnToIndex(v: Int) = when (v) { 1 -> 1; 0 -> 2; else -> 0 }
+fun indexToVpn(i: Int) = when (i) { 1 -> 1; 2 -> 0; else -> -1 }
