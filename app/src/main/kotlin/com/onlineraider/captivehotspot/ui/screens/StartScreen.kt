@@ -58,7 +58,12 @@ fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Uni
     val waiting = present.count { !Policy.isActive(it, settings) }
     val recent = devices.sortedByDescending { it.lastSeen }.take(5)
 
+    val busy by vm.hotspotBusy.collectAsStateWithLifecycle()
+    val hsMsg by vm.hotspotMessage.collectAsStateWithLifecycle()
+    val autoHotspot = settings.hsAutoStart && settings.hsSsid.isNotBlank()
     val (headline, body) = when {
+        busy -> "Hotspot wird gestartet …" to "Das kann ein paar Sekunden dauern."
+        hsMsg != null && !portal.running -> "Hotspot nicht gestartet" to hsMsg!!
         portal.error != null && !portal.running -> "Fehler" to portal.error!!
         portal.error != null -> "Hotspot aktiv" to portal.error!!
         hotspot != null && portal.running -> {
@@ -70,9 +75,10 @@ fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Uni
         }
         hotspot != null -> "Hotspot aktiv" to "Portal ist aus – Clients haben freien Zugriff. Tippe auf „Portal starten“."
         portal.running -> "Hotspot nicht aktiv" to "Das Portal wartet auf den Hotspot …"
-        else -> "Hotspot nicht aktiv" to "Schalte den Android-Hotspot ein, um das Portal zu nutzen."
+        autoHotspot -> "Hotspot nicht aktiv" to "Tippe auf „Hotspot & Portal starten“. Name und Sicherheit stellst du unter Einstellungen → Hotspot ein."
+        else -> "Hotspot nicht aktiv" to "Schalte den Android-Hotspot ein, um das Portal zu nutzen. Oder richte unter Einstellungen → Hotspot einen Namen ein, dann startet die App ihn selbst."
     }
-    val isError = portal.error != null
+    val isError = portal.error != null || (hsMsg != null && !portal.running)
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -107,16 +113,16 @@ fun StartScreen(vm: AppViewModel, onToggle: () -> Unit, onOpenDevices: () -> Uni
         val source = remember { MutableInteractionSource() }
         val btnModifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).pressScale(source)
         if (portal.running) {
-            FilledTonalButton(onClick = onToggle, modifier = btnModifier, interactionSource = source) {
+            FilledTonalButton(onClick = onToggle, modifier = btnModifier, interactionSource = source, enabled = !busy) {
                 Icon(Icons.Rounded.StopCircle, null, Modifier.size(24.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("Portal läuft", style = MaterialTheme.typography.labelLarge)
+                Text("Beenden", style = MaterialTheme.typography.labelLarge)
             }
         } else {
-            Button(onClick = onToggle, modifier = btnModifier, interactionSource = source) {
+            Button(onClick = onToggle, modifier = btnModifier, interactionSource = source, enabled = !busy) {
                 Icon(Icons.Rounded.PowerSettingsNew, null, Modifier.size(24.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("Portal starten", style = MaterialTheme.typography.labelLarge)
+                Text(if (autoHotspot) "Hotspot & Portal starten" else "Portal starten", style = MaterialTheme.typography.labelLarge)
             }
         }
 

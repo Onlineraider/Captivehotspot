@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -22,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,11 +75,11 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                     if (running && iface != null) "${iface.name} · ${iface.ip}" else "Nutzt die Einstellungen unten.",
                     style = MaterialTheme.typography.bodyLarge, color = on,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = vm::startHotspot, enabled = !busy) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = vm::startHotspot, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         Text(if (busy) "Bitte warten …" else if (running) "Mit diesen Einstellungen neu starten" else "Hotspot starten")
                     }
-                    if (running) OutlinedButton(onClick = vm::stopHotspot, enabled = !busy) { Text("Stoppen") }
+                    if (running) OutlinedButton(onClick = vm::stopHotspot, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Stoppen") }
                 }
             }
         }
@@ -112,6 +114,13 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 value = s.hsPassword, onValueChange = vm::setHsPassword, singleLine = true,
                 label = { Text("Passwort (8–63 Zeichen)") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
             )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            ListRow(
+                "Mit dem Portal starten", "„Hotspot & Portal starten“ auf der Startseite schaltet auch den Hotspot ein",
+                Icons.Rounded.PowerSettingsNew, stackedShape(0, 1),
+            ) { Switch(checked = s.hsAutoStart, onCheckedChange = vm::setHsAutoStart) }
         }
 
         SectionHeader("Band")

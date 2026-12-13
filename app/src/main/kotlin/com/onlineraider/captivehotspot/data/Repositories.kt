@@ -54,6 +54,7 @@ class SettingsRepository(context: Context) {
             lockTtl = prefs.getBoolean("lockTtl", d.lockTtl),
             hsSsid = prefs.getString("hsSsid", d.hsSsid).orEmpty(),
             hsSecurity = runCatching { HotspotSecurity.valueOf(prefs.getString("hsSecurity", "")!!) }.getOrDefault(d.hsSecurity),
+            hsAutoStart = prefs.getBoolean("hsAutoStart", d.hsAutoStart),
             hsPassword = prefs.getString("hsPassword", d.hsPassword).orEmpty(),
             hsBand = prefs.getString("hsBand", d.hsBand).orEmpty().ifEmpty { d.hsBand },
             vpnInterface = prefs.getString("vpnInterface", d.vpnInterface)!!,
@@ -103,6 +104,7 @@ class SettingsRepository(context: Context) {
             .putString("hsSsid", s.hsSsid)
             .putString("hsSecurity", s.hsSecurity.name)
             .putString("hsPassword", s.hsPassword)
+            .putBoolean("hsAutoStart", s.hsAutoStart)
             .putString("hsBand", s.hsBand)
             .putString("vpnInterface", s.vpnInterface)
             .putString("filterLists", org.json.JSONArray(s.filterLists.map { it.toJson() }).toString())

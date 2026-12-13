@@ -70,7 +70,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (g.state.value.running) {
                 PortalController.stop(ctx)
+                if (g.hsStartedByApp) { g.hsStartedByApp = false; HotspotControl.stop() }
             } else {
+                val s = g.settings.value
+                if (s.hsAutoStart && s.hsSsid.isNotBlank() && RootShell.isRoot && HotspotDetector.detect(s.manualInterface) == null) {
+                    hotspotBusy.value = true
+                    hotspotMessage.value = null
+                    try {
+                        val r = HotspotControl.start(s.hsSsid, s.hsSecurity, s.hsPassword, s.hsBand, s.manualInterface)
+                        if (r.hotspot == null) {
+                            val m = r.output.ifBlank { "Der Hotspot wurde nicht gestartet. Dein Gerät unterstützt diese Einstellung vielleicht nicht." }
+                            hotspotMessage.value = Strings.tr(m)
+                            say(m)
+                            return@launch
+                        }
+                        g.hsStartedByApp = true
+                    } finally { hotspotBusy.value = false }
+                }
                 PortalController.start(ctx)?.let { say(it) }
             }
         }
@@ -254,6 +270,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setHsSsid(v: String) = g.settings.update { copy(hsSsid = v.take(32)) }
     fun setHsPassword(v: String) = g.settings.update { copy(hsPassword = v.take(63)) }
     fun setHsSecurity(v: com.onlineraider.captivehotspot.data.HotspotSecurity) = g.settings.update { copy(hsSecurity = v) }
+    fun setHsAutoStart(v: Boolean) = g.settings.update { copy(hsAutoStart = v) }
     fun setHsBand(v: String) = g.settings.update { copy(hsBand = v) }
 
     /** Starts (or restarts) the system hotspot with the saved settings. */

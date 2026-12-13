@@ -62,6 +62,7 @@ data class PortalSettings(
     val hsSsid: String = "",                 // hotspot name used by the Hotspot screen
     val hsSecurity: HotspotSecurity = HotspotSecurity.WPA2,
     val hsPassword: String = "",
+    val hsAutoStart: Boolean = true,         // "Start" on the home screen also switches the hotspot on
     val hsBand: String = "2",                // 2, 5, 6, any, bridged
     val lockTtl: Boolean = false,            // set TTL/hop limit of hotspot traffic to 64 (hides tethering from carriers)
     val vpnEnabled: Boolean = false,         // route hotspot clients through the phone's VPN (per client)
