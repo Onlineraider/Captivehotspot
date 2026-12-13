@@ -240,7 +240,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val vpnStatus = g.vpnStatus
     suspend fun probeVpn(): com.onlineraider.captivehotspot.root.VpnStatus = withContext(Dispatchers.IO) {
         val d = com.onlineraider.captivehotspot.root.VpnDetect
-        com.onlineraider.captivehotspot.root.VpnStatus(d.detect(g.settings.value.vpnInterface), d.module(), d.externalRouting(), 0, true)
+        com.onlineraider.captivehotspot.root.VpnStatus(d.detect(g.settings.value.vpnInterface), d.module(), d.externalRouting(g.hotspot?.name ?: polledHotspot.value?.name), 0, true)
     }
     fun setVpnEnabled(on: Boolean) {
         g.settings.update { copy(vpnEnabled = on) }
