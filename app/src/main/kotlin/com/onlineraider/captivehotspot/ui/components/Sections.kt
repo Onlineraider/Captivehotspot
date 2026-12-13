@@ -23,6 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,12 +148,12 @@ fun UnitField(value: String, onChange: (String) -> Unit, label: String, suffix: 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChoiceRow(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         options.forEachIndexed { i, label ->
-            androidx.compose.material3.SegmentedButton(
+            SegmentedButton(
                 selected = i == selected,
                 onClick = { onSelect(i) },
-                shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, options.size),
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
                 label = { Text(label, maxLines = 1) },
             )
         }
