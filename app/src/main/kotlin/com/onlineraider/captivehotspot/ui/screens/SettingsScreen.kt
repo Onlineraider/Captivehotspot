@@ -63,7 +63,7 @@ private val TIMEOUTS = listOf(
 )
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, onOpenWebFilter: () -> Unit, onOpenVpn: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, onOpenWebFilter: () -> Unit, onOpenVpn: () -> Unit, onOpenHotspot: () -> Unit, modifier: Modifier = Modifier) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val root by vm.rootStatus.collectAsStateWithLifecycle()
     val portal by vm.portal.collectAsStateWithLifecycle()
@@ -89,7 +89,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             SectionHeader("Netzwerk")
             Spacer(Modifier.height(4.dp))
-            val n = 5
+            val n = 6
             ListRow(
                 "Root-Zugriff",
                 when (val r = root) {
@@ -123,6 +123,10 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
                 if (ttlBad) ttlProblem.orEmpty() else "Hotspot-Verkehr sieht aus wie vom Telefon (gegen Tethering-Erkennung)",
                 if (ttlBad) Icons.Rounded.Warning else Icons.Rounded.Timer, stackedShape(4, n),
             ) { Switch(checked = settings.lockTtl, onCheckedChange = vm::setLockTtl) }
+            ListRow(
+                "Hotspot", "Starten, Name, Passwort, Sicherheit und Band",
+                Icons.Rounded.Wifi, stackedShape(5, n), onClick = onOpenHotspot,
+            ) { Icon(Icons.Rounded.ChevronRight, null) }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

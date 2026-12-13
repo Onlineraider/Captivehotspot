@@ -52,6 +52,10 @@ class SettingsRepository(context: Context) {
             vpnDefault = prefs.getBoolean("vpnDefault", d.vpnDefault),
             vpnKillSwitch = prefs.getBoolean("vpnKillSwitch", d.vpnKillSwitch),
             lockTtl = prefs.getBoolean("lockTtl", d.lockTtl),
+            hsSsid = prefs.getString("hsSsid", d.hsSsid).orEmpty(),
+            hsSecurity = runCatching { HotspotSecurity.valueOf(prefs.getString("hsSecurity", "")!!) }.getOrDefault(d.hsSecurity),
+            hsPassword = prefs.getString("hsPassword", d.hsPassword).orEmpty(),
+            hsBand = prefs.getString("hsBand", d.hsBand).orEmpty().ifEmpty { d.hsBand },
             vpnInterface = prefs.getString("vpnInterface", d.vpnInterface)!!,
             filterLists = runCatching {
                 val arr = org.json.JSONArray(prefs.getString("filterLists", "[]")!!)
@@ -96,6 +100,10 @@ class SettingsRepository(context: Context) {
             .putBoolean("vpnDefault", s.vpnDefault)
             .putBoolean("vpnKillSwitch", s.vpnKillSwitch)
             .putBoolean("lockTtl", s.lockTtl)
+            .putString("hsSsid", s.hsSsid)
+            .putString("hsSecurity", s.hsSecurity.name)
+            .putString("hsPassword", s.hsPassword)
+            .putString("hsBand", s.hsBand)
             .putString("vpnInterface", s.vpnInterface)
             .putString("filterLists", org.json.JSONArray(s.filterLists.map { it.toJson() }).toString())
             .apply()

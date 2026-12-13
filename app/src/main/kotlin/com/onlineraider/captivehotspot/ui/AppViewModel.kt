@@ -13,6 +13,7 @@ import com.onlineraider.captivehotspot.data.PortalConfig
 import com.onlineraider.captivehotspot.data.PortalFiles
 import com.onlineraider.captivehotspot.data.PortalMode
 import com.onlineraider.captivehotspot.data.toConfig
+import com.onlineraider.captivehotspot.root.HotspotControl
 import com.onlineraider.captivehotspot.root.HotspotDetector
 import com.onlineraider.captivehotspot.root.RootShell
 import com.onlineraider.captivehotspot.root.RootStatus
@@ -247,6 +248,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!on) viewModelScope.launch { g.releaseVpnModule() }
     }
     fun setVpnDefault(on: Boolean) = g.settings.update { copy(vpnDefault = on) }
+    // ------------------------------------------------------------ hotspot control
+    val hotspotBusy = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val hotspotMessage = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    fun setHsSsid(v: String) = g.settings.update { copy(hsSsid = v.take(32)) }
+    fun setHsPassword(v: String) = g.settings.update { copy(hsPassword = v.take(63)) }
+    fun setHsSecurity(v: com.onlineraider.captivehotspot.data.HotspotSecurity) = g.settings.update { copy(hsSecurity = v) }
+    fun setHsBand(v: String) = g.settings.update { copy(hsBand = v) }
+
+    /** Starts (or restarts) the system hotspot with the saved settings. */
+    fun startHotspot() {
+        if (hotspotBusy.value) return
+        val s = g.settings.value
+        viewModelScope.launch {
+            hotspotBusy.value = true
+            hotspotMessage.value = null
+            try {
+                if (!RootShell.isRoot) { hotspotMessage.value = Strings.tr("Kein Root-Zugriff"); return@launch }
+                if (HotspotDetector.detect(s.manualInterface) != null) { HotspotControl.stop(); delay(1500) }
+                val r = HotspotControl.start(s.hsSsid, s.hsSecurity, s.hsPassword, s.hsBand, s.manualInterface)
+                hotspotMessage.value = when {
+                    r.hotspot != null -> null
+                    r.output.isBlank() -> Strings.tr("Der Hotspot wurde nicht gestartet. Dein Gerät unterstützt diese Einstellung vielleicht nicht.")
+                    else -> Strings.tr(r.output)
+                }
+            } finally { hotspotBusy.value = false }
+        }
+    }
+
+    fun stopHotspot() {
+        if (hotspotBusy.value) return
+        viewModelScope.launch {
+            hotspotBusy.value = true
+            try {
+                val out = HotspotControl.stop()
+                delay(1500)
+                hotspotMessage.value = if (HotspotDetector.detect(g.settings.value.manualInterface) != null && out.isNotBlank()) out else null
+            } finally { hotspotBusy.value = false }
+        }
+    }
+
     fun setLockTtl(on: Boolean) = g.settings.update { copy(lockTtl = on) }
     val ttlProblem get() = g.ttlProblem
     fun setVpnKillSwitch(on: Boolean) = g.settings.update { copy(vpnKillSwitch = on) }

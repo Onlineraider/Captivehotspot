@@ -17,6 +17,16 @@ enum class LimitPeriod(val label: String) {
     DAILY("Täglich"), WEEKLY("Wöchentlich"), MONTHLY("Monatlich"), CUSTOM("Eigener Zeitraum"), TOTAL("Gesamt")
 }
 
+/** Hotspot security as understood by `cmd wifi start-softap`. */
+enum class HotspotSecurity(val arg: String, val label: String, val needsPassword: Boolean) {
+    WPA2("wpa2", "WPA2", true),
+    WPA3_TRANSITION("wpa3_transition", "WPA2/WPA3", true),
+    WPA3("wpa3", "WPA3", true),
+    OWE_TRANSITION("owe_transition", "Enhanced Open (+ open)", false),
+    OWE("owe", "Enhanced Open (OWE)", false),
+    OPEN("open", "Offen", false),
+}
+
 /** What a limit is counted against. */
 enum class LimitBinding(val label: String) { MAC("Gerät (MAC)"), USER("Benutzername"), BOTH("Beides") }
 
@@ -49,6 +59,10 @@ data class PortalSettings(
     val blockEncryptedDns: Boolean = true,   // keep clients from bypassing the filter via DoT/DoH
     val customRules: String = "",
     val filterLists: List<FilterList> = emptyList(),
+    val hsSsid: String = "",                 // hotspot name used by the Hotspot screen
+    val hsSecurity: HotspotSecurity = HotspotSecurity.WPA2,
+    val hsPassword: String = "",
+    val hsBand: String = "2",                // 2, 5, 6, any, bridged
     val lockTtl: Boolean = false,            // set TTL/hop limit of hotspot traffic to 64 (hides tethering from carriers)
     val vpnEnabled: Boolean = false,         // route hotspot clients through the phone's VPN (per client)
     val vpnDefault: Boolean = true,          // clients without their own setting use the VPN
