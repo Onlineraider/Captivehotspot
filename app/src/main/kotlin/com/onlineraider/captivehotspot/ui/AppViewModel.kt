@@ -129,7 +129,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     hotspotBusy.value = true
                     hotspotMessage.value = null
                     try {
-                        val r = HotspotControl.start(s.hsSsid, s.hsSecurity, s.hsPassword, s.hsBand, s.manualInterface)
+                        val r = HotspotControl.start(s.hsSsid, s.hsSecurity, s.hsPassword, usableBand(s.hsBand), s.manualInterface)
                         if (r.hotspot == null) {
                             val m = r.output.ifBlank { "Der Hotspot wurde nicht gestartet. Dein Gerät unterstützt diese Einstellung vielleicht nicht." }
                             hotspotMessage.value = Strings.tr(m)
@@ -325,6 +325,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setHsAutoStart(v: Boolean) = g.settings.update { copy(hsAutoStart = v) }
     fun setHsBand(v: String) = g.settings.update { copy(hsBand = v) }
 
+    /** A saved 6 GHz choice falls back to Auto on phones without 6 GHz. */
+    private fun usableBand(b: String) = if (b == "6" && !HotspotControl.sixGhzSupported(getApplication())) "any" else b
+
     /** Starts (or restarts) the system hotspot with the saved settings. */
     fun startHotspot() {
         if (hotspotBusy.value) return
@@ -335,7 +338,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 if (!RootShell.isRoot) { hotspotMessage.value = Strings.tr("Kein Root-Zugriff"); return@launch }
                 if (HotspotDetector.detect(s.manualInterface) != null) { HotspotControl.stop(); delay(1500) }
-                val r = HotspotControl.start(s.hsSsid, s.hsSecurity, s.hsPassword, s.hsBand, s.manualInterface)
+                val r = HotspotControl.start(s.hsSsid, s.hsSecurity, s.hsPassword, usableBand(s.hsBand), s.manualInterface)
                 hotspotMessage.value = when {
                     r.hotspot != null -> null
                     r.output.isBlank() -> Strings.tr("Der Hotspot wurde nicht gestartet. Dein Gerät unterstützt diese Einstellung vielleicht nicht.")

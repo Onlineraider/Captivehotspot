@@ -45,7 +45,6 @@ import com.onlineraider.captivehotspot.ui.components.SectionHeader
 import com.onlineraider.captivehotspot.ui.components.Text
 import com.onlineraider.captivehotspot.ui.components.stackedShape
 
-private val BANDS = listOf("2", "5", "6", "any")
 
 @Composable
 fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
@@ -55,6 +54,11 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     val busy by vm.hotspotBusy.collectAsStateWithLifecycle()
     val msg by vm.hotspotMessage.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    val six = remember { com.onlineraider.captivehotspot.root.HotspotControl.sixGhzSupported(ctx) }
+    val bands = remember(six) { if (six) listOf("2", "5", "6", "any") else listOf("2", "5", "any") }
+    val bandLabels = remember(six) { if (six) listOf("2,4 GHz", "5 GHz", "6 GHz", "Auto") else listOf("2,4 GHz", "5 GHz", "Auto") }
+    // A saved 6 GHz choice is meaningless on a phone without 6 GHz: fall back to Auto.
+    androidx.compose.runtime.LaunchedEffect(six, s.hsBand) { if (!six && s.hsBand == "6") vm.setHsBand("any") }
     var secDialog by remember { mutableStateOf(false) }
     val running = (if (portal.running) portal.hotspot else polled) != null
     val iface = (if (portal.running) portal.hotspot else polled)
@@ -124,12 +128,15 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         }
 
         SectionHeader("Band")
-        ChoiceRow(listOf("2,4 GHz", "5 GHz", "6 GHz", "Auto"), BANDS.indexOf(s.hsBand).coerceAtLeast(0), { vm.setHsBand(BANDS[it]) })
+        ChoiceRow(bandLabels, bands.indexOf(s.hsBand).coerceAtLeast(0), { vm.setHsBand(bands[it]) })
+        if (six && s.hsBand == "6" && s.hsSecurity !in listOf(HotspotSecurity.WPA3, HotspotSecurity.OWE)) {
+            Caption("6 GHz erlaubt nur WPA3 oder Enhanced Open (OWE). Wähle eine dieser Sicherheiten.", inset = 4.dp)
+        }
 
         Caption(
             "Die Einstellungen werden über den Android-Befehl „cmd wifi start-softap“ gesetzt (Root). " +
                 "Welche Sicherheit und welche Bänder gehen, bestimmt dein Gerät: Enhanced Open (OWE) braucht Android 13+ und Unterstützung von Chip und Hersteller – " +
-                "wird es nicht unterstützt, lässt sich das nicht erzwingen, und Android meldet einen Fehler. 5 und 6 GHz sind nicht überall und nicht in jedem Land erlaubt.",
+                "wird es nicht unterstützt, lässt sich das nicht erzwingen, und Android meldet einen Fehler. 5 GHz ist nicht überall und nicht in jedem Land erlaubt; 6 GHz wird nur angezeigt, wenn dein Gerät es meldet.",
             inset = 4.dp,
         )
     }

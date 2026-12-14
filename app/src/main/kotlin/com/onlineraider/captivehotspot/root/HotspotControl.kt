@@ -16,6 +16,12 @@ object HotspotControl {
     private const val CMD = "/system/bin/cmd"
     private val bands = setOf("2", "5", "6", "any", "bridged")
 
+    /** True if the phone reports 6 GHz Wi-Fi support (Wi-Fi 6E, Android 11+). */
+    fun sixGhzSupported(ctx: android.content.Context): Boolean =
+        android.os.Build.VERSION.SDK_INT >= 30 && runCatching {
+            (ctx.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager).is6GHzBandSupported
+        }.getOrDefault(false)
+
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
     fun validate(ssid: String, sec: HotspotSecurity, pass: String, band: String): String? = when {
