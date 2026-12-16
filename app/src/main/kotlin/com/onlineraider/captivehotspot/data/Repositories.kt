@@ -52,6 +52,7 @@ class SettingsRepository(context: Context) {
             vpnDefault = prefs.getBoolean("vpnDefault", d.vpnDefault),
             vpnKillSwitch = prefs.getBoolean("vpnKillSwitch", d.vpnKillSwitch),
             lockTtl = prefs.getBoolean("lockTtl", d.lockTtl),
+            hsSixGhz = prefs.getInt("hsSixGhz", d.hsSixGhz),
             autoUpdateCheck = prefs.getBoolean("autoUpdateCheck", d.autoUpdateCheck),
             updateLastCheck = prefs.getLong("updateLastCheck", d.updateLastCheck),
             hsSsid = prefs.getString("hsSsid", d.hsSsid).orEmpty(),
@@ -103,6 +104,7 @@ class SettingsRepository(context: Context) {
             .putBoolean("vpnDefault", s.vpnDefault)
             .putBoolean("vpnKillSwitch", s.vpnKillSwitch)
             .putBoolean("lockTtl", s.lockTtl)
+            .putInt("hsSixGhz", s.hsSixGhz)
             .putBoolean("autoUpdateCheck", s.autoUpdateCheck)
             .putLong("updateLastCheck", s.updateLastCheck)
             .putString("hsSsid", s.hsSsid)

@@ -44,6 +44,20 @@ object HotspotControl {
         return HotspotStartResult(null, text)
     }
 
+    /** Tries a short 6 GHz (WPA3) test hotspot. True only if it really comes up. The hotspot is stopped again afterwards. */
+    suspend fun probeSixGhz(manualIface: String?): Boolean {
+        RootShell.run("$CMD wifi start-softap ${q("cph-6ghz-test")} wpa3 ${q("probe-12345678")} -b 6 2>&1")
+        var ok = false
+        repeat(8) {
+            if (ok) return@repeat
+            delay(1000)
+            ok = HotspotDetector.detect(manualIface) != null
+        }
+        RootShell.run("$CMD wifi stop-softap 2>&1")
+        delay(1500)
+        return ok
+    }
+
     suspend fun stop(): String =
         RootShell.run("$CMD wifi stop-softap 2>&1").second.joinToString("\n").trim()
 }

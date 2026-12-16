@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,7 +55,10 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     val busy by vm.hotspotBusy.collectAsStateWithLifecycle()
     val msg by vm.hotspotMessage.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
-    val six = remember { com.onlineraider.captivehotspot.root.HotspotControl.sixGhzSupported(ctx) }
+    val sixMaybe = remember { com.onlineraider.captivehotspot.root.HotspotControl.sixGhzSupported(ctx) }
+    val six = s.hsSixGhz == 1
+    var testDialog by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf(false) }
     val bands = remember(six) { if (six) listOf("2", "5", "6", "any") else listOf("2", "5", "any") }
     val bandLabels = remember(six) { if (six) listOf("2,4 GHz", "5 GHz", "6 GHz", "Auto") else listOf("2,4 GHz", "5 GHz", "Auto") }
     // A saved 6 GHz choice is meaningless on a phone without 6 GHz: fall back to Auto.
@@ -91,7 +95,19 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         msg?.let {
             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                    val lines = it.lines().map { l -> l.trim() }.filter { l -> l.isNotEmpty() }
+                    val summary = (lines.firstOrNull { l -> Regex("exception|error|fail|unsupported|not supported|invalid|nicht", RegexOption.IGNORE_CASE).containsMatchIn(l) } ?: lines.firstOrNull().orEmpty()).take(160)
+                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                    if (lines.size > 1 || it.length > summary.length) {
+                        TextButton(onClick = { details = !details }) { Text(if (details) "Details ausblenden" else "Details anzeigen") }
+                        if (details) {
+                            Text(
+                                it.take(1500), style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                            )
+                        }
+                    }
                     TextButton(onClick = {
                         val i = Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -129,6 +145,11 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 
         SectionHeader("Band")
         ChoiceRow(bandLabels, bands.indexOf(s.hsBand).coerceAtLeast(0), { vm.setHsBand(bands[it]) })
+        if (sixMaybe && s.hsSixGhz == 0) {
+            TextButton(onClick = { testDialog = true }, enabled = !busy) { Text("6 GHz testen") }
+        } else if (s.hsSixGhz == 2) {
+            Caption("6 GHz wird von diesem Gerät nicht unterstützt.", inset = 4.dp)
+        }
         if (six && s.hsBand == "6" && s.hsSecurity !in listOf(HotspotSecurity.WPA3, HotspotSecurity.OWE)) {
             Caption("6 GHz erlaubt nur WPA3 oder Enhanced Open (OWE). Wähle eine dieser Sicherheiten.", inset = 4.dp)
         }
@@ -138,6 +159,16 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                 "Welche Sicherheit und welche Bänder gehen, bestimmt dein Gerät: Enhanced Open (OWE) braucht Android 13+ und Unterstützung von Chip und Hersteller – " +
                 "wird es nicht unterstützt, lässt sich das nicht erzwingen, und Android meldet einen Fehler. 5 GHz ist nicht überall und nicht in jedem Land erlaubt; 6 GHz wird nur angezeigt, wenn dein Gerät es meldet.",
             inset = 4.dp,
+        )
+    }
+
+    if (testDialog) {
+        AlertDialog(
+            onDismissRequest = { testDialog = false },
+            title = { Text("6 GHz testen") },
+            text = { Text("Die App startet kurz einen Test-Hotspot auf 6 GHz. Ein laufender Hotspot wird dafür kurz neu gestartet, verbundene Geräte verlieren die Verbindung für einen Moment.") },
+            confirmButton = { TextButton(onClick = { testDialog = false; vm.probeSixGhz() }) { Text("Testen") } },
+            dismissButton = { TextButton(onClick = { testDialog = false }) { Text("Abbrechen") } },
         )
     }
 

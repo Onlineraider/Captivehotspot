@@ -326,7 +326,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setHsBand(v: String) = g.settings.update { copy(hsBand = v) }
 
     /** A saved 6 GHz choice falls back to Auto on phones without 6 GHz. */
-    private fun usableBand(b: String) = if (b == "6" && !HotspotControl.sixGhzSupported(getApplication())) "any" else b
+    private fun usableBand(b: String) = if (b == "6" && g.settings.value.hsSixGhz != 1) "any" else b
+
+    /** Briefly starts a 6 GHz hotspot to find out whether this phone can really do it (the hotspot restarts afterwards). */
+    fun probeSixGhz() {
+        if (hotspotBusy.value) return
+        viewModelScope.launch {
+            hotspotBusy.value = true
+            hotspotMessage.value = null
+            try {
+                if (!RootShell.isRoot) { hotspotMessage.value = Strings.tr("Kein Root-Zugriff"); return@launch }
+                val s = g.settings.value
+                val wasRunning = HotspotDetector.detect(s.manualInterface) != null
+                if (wasRunning) { HotspotControl.stop(); delay(1500) }
+                val ok = HotspotControl.probeSixGhz(s.manualInterface)
+                g.settings.update { copy(hsSixGhz = if (ok) 1 else 2, hsBand = if (!ok && hsBand == "6") "any" else hsBand) }
+                if (wasRunning) {
+                    HotspotControl.start(s.hsSsid, s.hsSecurity, s.hsPassword, usableBand(g.settings.value.hsBand), s.manualInterface)
+                }
+                say(if (ok) "6 GHz funktioniert auf diesem Gerät." else "6 GHz wird von diesem Gerät nicht unterstützt.")
+            } finally { hotspotBusy.value = false }
+        }
+    }
 
     /** Starts (or restarts) the system hotspot with the saved settings. */
     fun startHotspot() {
