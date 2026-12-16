@@ -25,7 +25,7 @@ object HotspotControl {
     /** Full report of the last start/test attempt (command with the password hidden, device info, output, system log) for bug reports. */
     val debug = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
-    private suspend fun report(cmdShown: String, output: String, started: Boolean) {
+    private suspend fun report(cmdShown: String, output: String, started: Boolean, usage: String = "") {
         val log = if (started) "" else RootShell.lines(
             "logcat -d -t 400 2>/dev/null | grep -iE 'softap|WifiService|hostapd|SoftApManager|country' | tail -25"
         ).joinToString("\n")
@@ -36,6 +36,7 @@ object HotspotControl {
             appendLine("Interface came up: $started")
             appendLine("Output:")
             appendLine(output.ifBlank { "(empty)" })
+            if (usage.isNotBlank()) { appendLine("Usage:"); appendLine(usage) }
             if (log.isNotBlank()) { appendLine("Log:"); appendLine(log) }
         }.take(6000)
     }
@@ -49,34 +50,68 @@ object HotspotControl {
         else -> null
     }
 
+    /** The usage text Android prints for start-softap (differs per version; used to find channel/frequency options). */
+    private suspend fun usage(): String =
+        RootShell.lines("$CMD wifi help 2>&1 | grep -i -A10 'start-softap'").joinToString("\n").trim()
+
+    /**
+     * In some regions (e.g. Germany) a plain "-b 6" is refused because 6 GHz is only allowed on part of the band
+     * (5945–6425 MHz). If this Android version offers a channel/frequency option, 6 GHz is retried with a channel
+     * inside that range (channel 37 = 6135 MHz, a preferred scanning channel).
+     */
+    private fun sixGhzExtras(usage: String): List<String> {
+        val c = Regex("""(-[a-zA-Z])\s*<?\s*(?:channel|chan)\b""", RegexOption.IGNORE_CASE).find(usage)?.groupValues?.get(1)
+        val f = Regex("""(-[a-zA-Z])\s*<?\s*(?:freq|frequency|mhz)""", RegexOption.IGNORE_CASE).find(usage)?.groupValues?.get(1)
+        return listOfNotNull(c?.let { "$it 37" }, f?.let { "$it 6135" })
+    }
+
+    private suspend fun attempt(args: String, manualIface: String?, seconds: Int): Pair<Hotspot?, String> {
+        val (_, out) = RootShell.run("$CMD wifi start-softap $args 2>&1")
+        val text = out.joinToString("\n").trim()
+        repeat(seconds) {
+            delay(1000)
+            HotspotDetector.detect(manualIface)?.let { return it to text }
+        }
+        return null to text
+    }
+
     suspend fun start(ssid: String, sec: HotspotSecurity, pass: String, band: String, manualIface: String?): HotspotStartResult {
         validate(ssid, sec, pass, band)?.let { return HotspotStartResult(null, it) }
         val pw = if (sec.needsPassword) " ${q(pass)}" else ""
-        val (_, out) = RootShell.run("$CMD wifi start-softap ${q(ssid)} ${sec.arg}$pw -b $band 2>&1")
-        val text = out.joinToString("\n").trim()
-        val shown = "cmd wifi start-softap ${q(ssid)} ${sec.arg}${if (sec.needsPassword) " '***'" else ""} -b $band"
-        // The command's wording differs between Android versions: judge by whether the interface appears.
-        repeat(10) {
-            delay(1000)
-            HotspotDetector.detect(manualIface)?.let { report(shown, text, true); return HotspotStartResult(it, text) }
+        val base = "${q(ssid)} ${sec.arg}$pw -b $band"
+        val shownBase = "${q(ssid)} ${sec.arg}${if (sec.needsPassword) " '***'" else ""} -b $band"
+        var (hs, text) = attempt(base, manualIface, 10)
+        var shown = "cmd wifi start-softap $shownBase"
+        var u = ""
+        if (hs == null && band == "6") {
+            u = usage()
+            for (extra in sixGhzExtras(u)) {
+                RootShell.run("$CMD wifi stop-softap 2>&1"); delay(1500)
+                val r = attempt("$base $extra", manualIface, 10)
+                hs = r.first; text = r.second; shown = "cmd wifi start-softap $shownBase $extra"
+                if (hs != null) break
+            }
         }
-        report(shown, text, false)
-        return HotspotStartResult(null, text)
+        report(shown, text, hs != null, u)
+        return HotspotStartResult(hs, text)
     }
 
     /** Tries a short 6 GHz (WPA3) test hotspot. True only if it really comes up. The hotspot is stopped again afterwards. */
     suspend fun probeSixGhz(manualIface: String?): Boolean {
-        val (_, o) = RootShell.run("$CMD wifi start-softap ${q("cph-6ghz-test")} wpa3 ${q("probe-12345678")} -b 6 2>&1")
-        var ok = false
-        repeat(8) {
-            if (ok) return@repeat
-            delay(1000)
-            ok = HotspotDetector.detect(manualIface) != null
+        val base = "${q("cph-6ghz-test")} wpa3 ${q("probe-12345678")} -b 6"
+        var (hs, text) = attempt(base, manualIface, 8)
+        var shown = "cmd wifi start-softap 'cph-6ghz-test' wpa3 '***' -b 6 (6 GHz test)"
+        val u = if (hs == null) usage() else ""
+        if (hs == null) for (extra in sixGhzExtras(u)) {
+            RootShell.run("$CMD wifi stop-softap 2>&1"); delay(1500)
+            val r = attempt("$base $extra", manualIface, 8)
+            hs = r.first; text = r.second; shown = "cmd wifi start-softap 'cph-6ghz-test' wpa3 '***' -b 6 $extra (6 GHz test)"
+            if (hs != null) break
         }
-        report("cmd wifi start-softap 'cph-6ghz-test' wpa3 '***' -b 6 (6 GHz test)", o.joinToString("\n").trim(), ok)
+        report(shown, text, hs != null, u)
         RootShell.run("$CMD wifi stop-softap 2>&1")
         delay(1500)
-        return ok
+        return hs != null
     }
 
     suspend fun stop(): String =
