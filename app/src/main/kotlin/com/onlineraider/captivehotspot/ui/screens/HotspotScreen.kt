@@ -159,7 +159,8 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         if (sixMaybe && s.hsSixGhz == 0) {
             TextButton(onClick = { testDialog = true }, enabled = !busy) { Text("6 GHz testen") }
         } else if (s.hsSixGhz == 2) {
-            Caption("6 GHz wird von diesem Gerät nicht unterstützt.", inset = 4.dp)
+            Caption("6 GHz wird von diesem Gerät nicht unterstützt. Manche Geräte erlauben es je nach Region nicht.", inset = 4.dp)
+            TextButton(onClick = { testDialog = true }, enabled = !busy) { Text("6 GHz erneut testen") }
         }
         if (six && s.hsBand == "6" && s.hsSecurity !in listOf(HotspotSecurity.WPA3, HotspotSecurity.OWE)) {
             Caption("6 GHz erlaubt nur WPA3 oder Enhanced Open (OWE). Wähle eine dieser Sicherheiten.", inset = 4.dp)

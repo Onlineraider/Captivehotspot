@@ -385,6 +385,8 @@ object Strings {
         "Testen" to "Test",
         "Fehler kopieren" to "Copy error",
         "Kopiert" to "Copied",
+        "Manche Geräte erlauben es je nach Region nicht." to "Some devices do not allow it in certain regions.",
+        "6 GHz erneut testen" to "Test 6 GHz again",
         "zufällig" to "random",
         "TTL auf 64 sperren" to "Lock TTL to 64",
         "Hotspot-Verkehr sieht aus wie vom Telefon (gegen Tethering-Erkennung)" to "Hotspot traffic looks like it comes from the phone (against tethering detection)",
