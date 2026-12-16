@@ -345,6 +345,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     HotspotControl.start(s.hsSsid, s.hsSecurity, s.hsPassword, usableBand(g.settings.value.hsBand), s.manualInterface)
                 }
                 say(if (ok) "6 GHz funktioniert auf diesem Gerät." else "6 GHz wird von diesem Gerät nicht unterstützt.")
+                if (!ok) hotspotMessage.value = Strings.tr("6 GHz wird von diesem Gerät nicht unterstützt.")
             } finally { hotspotBusy.value = false }
         }
     }

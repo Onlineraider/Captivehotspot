@@ -59,6 +59,8 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     val six = s.hsSixGhz == 1
     var testDialog by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
+    val debug by com.onlineraider.captivehotspot.root.HotspotControl.debug.collectAsStateWithLifecycle()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val bands = remember(six) { if (six) listOf("2", "5", "6", "any") else listOf("2", "5", "any") }
     val bandLabels = remember(six) { if (six) listOf("2,4 GHz", "5 GHz", "6 GHz", "Auto") else listOf("2,4 GHz", "5 GHz", "Auto") }
     // A saved 6 GHz choice is meaningless on a phone without 6 GHz: fall back to Auto.
@@ -95,14 +97,23 @@ fun HotspotScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         msg?.let {
             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val full = debug ?: it
                     val lines = it.lines().map { l -> l.trim() }.filter { l -> l.isNotEmpty() }
                     val summary = (lines.firstOrNull { l -> Regex("exception|error|fail|unsupported|not supported|invalid|nicht", RegexOption.IGNORE_CASE).containsMatchIn(l) } ?: lines.firstOrNull().orEmpty()).take(160)
                     Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
-                    if (lines.size > 1 || it.length > summary.length) {
-                        TextButton(onClick = { details = !details }) { Text(if (details) "Details ausblenden" else "Details anzeigen") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(full))
+                            android.widget.Toast.makeText(ctx, Strings.tr("Kopiert"), android.widget.Toast.LENGTH_SHORT).show()
+                        }) { Text("Fehler kopieren") }
+                        if (lines.size > 1 || full.length > summary.length) {
+                            TextButton(onClick = { details = !details }) { Text(if (details) "Details ausblenden" else "Details anzeigen") }
+                        }
+                    }
+                    run {
                         if (details) {
                             Text(
-                                it.take(1500), style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                full.take(2500), style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
                             )

@@ -383,6 +383,8 @@ object Strings {
         "6 GHz wird von diesem Gerät nicht unterstützt." to "6 GHz is not supported by this device.",
         "Die App startet kurz einen Test-Hotspot auf 6 GHz. Ein laufender Hotspot wird dafür kurz neu gestartet, verbundene Geräte verlieren die Verbindung für einen Moment." to "The app briefly starts a test hotspot on 6 GHz. A running hotspot is restarted for this; connected devices lose the connection for a moment.",
         "Testen" to "Test",
+        "Fehler kopieren" to "Copy error",
+        "Kopiert" to "Copied",
         "zufällig" to "random",
         "TTL auf 64 sperren" to "Lock TTL to 64",
         "Hotspot-Verkehr sieht aus wie vom Telefon (gegen Tethering-Erkennung)" to "Hotspot traffic looks like it comes from the phone (against tethering detection)",
