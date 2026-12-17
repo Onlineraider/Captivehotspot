@@ -51,6 +51,23 @@ object RootShell {
         result
     }
 
+    /**
+     * True if root is available. A status that was not checked yet (or a check that is still running, or that was
+     * denied earlier) is checked now, so callers never report "no root" just because nobody asked yet.
+     */
+    suspend fun ensureRoot(): Boolean {
+        when (_status.value) {
+            is RootStatus.Granted -> return true
+            is RootStatus.Denied -> withContext(Dispatchers.IO) { runCatching { Shell.getCachedShell()?.close() } }
+            else -> {}
+        }
+        // Another check may be running: wait for it instead of starting a second prompt.
+        if (_status.value is RootStatus.Checking) {
+            repeat(60) { if (_status.value !is RootStatus.Checking) return _status.value is RootStatus.Granted; kotlinx.coroutines.delay(500) }
+        }
+        return check() is RootStatus.Granted
+    }
+
     val isRoot: Boolean get() = _status.value is RootStatus.Granted
 
     /** Runs a script as root. Returns (success, combined output lines). */

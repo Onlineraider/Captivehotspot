@@ -54,6 +54,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val currentVersion: Pair<String, Long> = com.onlineraider.captivehotspot.update.Updater.current(app)
 
     init {
+        // Ask for root right away so nothing reports "no root" merely because it was never checked.
+        viewModelScope.launch { RootShell.ensureRoot() }
         val s = g.settings.value
         if (s.autoUpdateCheck && System.currentTimeMillis() - s.updateLastCheck > 24 * 3600_000L) checkUpdate()
     }
@@ -87,7 +89,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val P = com.onlineraider.captivehotspot.update.UpdatePhase.entries
         viewModelScope.launch {
             try {
-                if (!RootShell.isRoot) { updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(P[6], r, error = Strings.tr("Kein Root-Zugriff")); return@launch }
+                if (!RootShell.ensureRoot()) { updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(P[6], r, error = Strings.tr("Kein Root-Zugriff")); return@launch }
                 updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(P[4], r)
                 val f = U.download(getApplication(), r) { p -> updateUi.value = updateUi.value.copy(progress = p) }
                 updateUi.value = com.onlineraider.captivehotspot.update.UpdateUi(P[5], r)
@@ -125,7 +127,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (g.hsStartedByApp) { g.hsStartedByApp = false; HotspotControl.stop() }
             } else {
                 val s = g.settings.value
-                if (s.hsAutoStart && s.hsSsid.isNotBlank() && RootShell.isRoot && HotspotDetector.detect(s.manualInterface) == null) {
+                if (s.hsAutoStart && s.hsSsid.isNotBlank() && RootShell.ensureRoot() && HotspotDetector.detect(s.manualInterface) == null) {
                     hotspotBusy.value = true
                     hotspotMessage.value = null
                     try {
@@ -335,7 +337,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             hotspotBusy.value = true
             hotspotMessage.value = null
             try {
-                if (!RootShell.isRoot) { hotspotMessage.value = Strings.tr("Kein Root-Zugriff"); return@launch }
+                if (!RootShell.ensureRoot()) { hotspotMessage.value = Strings.tr("Kein Root-Zugriff"); return@launch }
                 val s = g.settings.value
                 val wasRunning = HotspotDetector.detect(s.manualInterface) != null
                 if (wasRunning) { HotspotControl.stop(); delay(1500) }
@@ -358,7 +360,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             hotspotBusy.value = true
             hotspotMessage.value = null
             try {
-                if (!RootShell.isRoot) { hotspotMessage.value = Strings.tr("Kein Root-Zugriff"); return@launch }
+                if (!RootShell.ensureRoot()) { hotspotMessage.value = Strings.tr("Kein Root-Zugriff"); return@launch }
                 if (HotspotDetector.detect(s.manualInterface) != null) { HotspotControl.stop(); delay(1500) }
                 val r = HotspotControl.start(s.hsSsid, s.hsSecurity, s.hsPassword, usableBand(s.hsBand), s.manualInterface)
                 hotspotMessage.value = when {

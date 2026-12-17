@@ -16,7 +16,7 @@ object HotspotDetector {
 
     /** All candidate hotspot interfaces, best first. */
     suspend fun candidates(): List<Hotspot> {
-        return if (RootShell.isRoot) viaRoot() else viaJava()
+        return if (RootShell.ensureRoot()) viaRoot() else viaJava()
     }
 
     suspend fun detect(manual: String?): Hotspot? {
