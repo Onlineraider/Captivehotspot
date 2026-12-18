@@ -67,6 +67,12 @@ API mode needs a public HTTPS URL for the phone, e.g. a Cloudflare Tunnel (`clou
 4. `/order/<id>?t=<token>` shows the code. If the webhook is late, this page asks Stripe directly.
 5. If creating the code fails (e.g. phone offline), the order stays `paid_no_code`; fix the cause and press **Retry** in the admin orders list.
 
+## Back to the hotspot
+
+The portal's shop link carries `?portal=<hotspot address>`. The shop keeps it with the order, and the order page shows a
+**Connect now** button (with an 8 second automatic redirect) that opens `<hotspot address>/?code=<code>`: the portal fills in the
+code and signs the guest in, no copying and no clicking back. Only private `http://` addresses are accepted as `portal`.
+
 ## Security notes
 
 - The admin cookie is `HttpOnly; Secure; SameSite=Strict` and limited to `/admin`. Login attempts are limited to 10 failures per hour per IP. Put Cloudflare Access in front of `/admin*` for stronger protection.

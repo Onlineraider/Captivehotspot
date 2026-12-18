@@ -130,6 +130,17 @@ resolved for two hours are closed again. Private and local addresses are never o
 
 Payment pages load scripts and frames from several domains. If checkout hangs, a domain is missing: add it to the list.
 
+## Back to the login page without copying the code
+
+The portal adds its own address to the shop link: `https://shop.example/?portal=http%3A%2F%2F192.168.43.1%3A8080`.
+A shop can use it to send the customer back after paying:
+
+1. The shop remembers `portal` with the order (the example shop does, and only accepts private `http://` addresses, so nobody can use it as an open redirect).
+2. On the order page it shows a **Connect now** button (and redirects after a few seconds) to `<portal>/?code=<code>`.
+3. The portal page fills in the code from `?code=` and signs in automatically.
+
+The built-in portal page supports this. A custom portal page can read `portalUrl` from `/api/status` and the `code` query parameter itself.
+
 ## Security notes
 
 - Rotate keys in the app if they leak. Rotating the **Backend key** invalidates all signed codes not yet redeemed; rotating the **API key** locks out the old backend.

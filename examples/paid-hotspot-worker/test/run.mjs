@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import worker, { signCode } from "../src/index.js";
+import worker, { signCode, validPortal } from "../src/index.js";
 
 class KV {
   m = new Map();
@@ -116,7 +116,27 @@ const body = JSON.parse(api.init.body);
 assert.match(body.ref, /^m[0-9a-f]+$/); assert.equal(body.dataMb, 1000); assert.equal(body.redeemByHours, 720);
 assert.match(await text(await adm("/admin/test", { method: "POST", headers: { origin: "https://shop.test" } })), /Phone API/);
 
-// 10. orders list
+// 10. return to the hotspot: only private http addresses are accepted
+assert.equal(validPortal("http://192.168.43.1:8080/x?y"), "http://192.168.43.1:8080");
+assert.equal(validPortal("http://10.1.2.3"), "http://10.1.2.3");
+for (const bad of ["https://192.168.1.1", "http://evil.example.com", "http://1.2.3.4", "javascript:alert(1)", "http://user:pw@192.168.1.1", "", "http://192.168.1.1.evil.com"]) assert.equal(validPortal(bad), "", bad);
+assert.match(await text(await call("/?portal=" + encodeURIComponent("http://192.168.43.1:8080"))), /name="portal" value="http:\/\/192\.168\.43\.1:8080"/);
+assert.doesNotMatch(await text(await call("/?portal=" + encodeURIComponent("http://evil.example.com"))), /evil\.example/);
+await adm("/admin/settings", form({ mode: "signed" }));
+r = await call("/buy", form({ plan: "day", provider: "stripe", portal: "http://192.168.43.1:8080" }));
+assert.match(new URLSearchParams(calls.at(-1).init.body).get("cancel_url"), /portal=http%3A%2F%2F192\.168\.43\.1%3A8080/);
+const o4k = [...env.DB.m.keys()].filter((k) => k.startsWith("order:")).sort((a, b) => JSON.parse(env.DB.m.get(b)).createdAt - JSON.parse(env.DB.m.get(a)).createdAt)[0];
+const o4 = JSON.parse(env.DB.m.get(o4k));
+assert.equal(o4.portal, "http://192.168.43.1:8080");
+await fulfil_via_webhook(o4.id);
+const page4 = await text(await call(`/order/${o4.id}?t=${o4.token}`));
+assert.match(page4, /Connect now/); assert.match(page4, /http:\/\/192\.168\.43\.1:8080\/\?code=/);
+async function fulfil_via_webhook(id) {
+  const ev = JSON.stringify({ type: "checkout.session.completed", data: { object: { id: "cs_x", payment_status: "paid", metadata: { order_id: id } } } });
+  await call("/webhook/stripe", { method: "POST", headers: { "stripe-signature": sig(ev) }, body: ev });
+}
+
+// 11. orders list
 const list = await text(await adm("/admin"));
 assert.match(list, /stripe/); assert.match(list, /paypal/); assert.match(list, /manual/);
 console.log("all tests passed");

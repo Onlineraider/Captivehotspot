@@ -33,6 +33,16 @@ function html(body, status = 200, headers = {}) {
   return new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "referrer-policy": "same-origin", ...headers } });
 }
 const redirect = (url, headers = {}) => new Response(null, { status: 303, headers: { location: url, ...headers } });
+/** The hotspot's own address, passed by the portal so the customer can be sent back. Only private addresses are accepted. */
+export function validPortal(raw) {
+  try {
+    const u = new URL(String(raw || ""));
+    const h = u.hostname;
+    const priv = /^(10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+)$/.test(h);
+    if (u.protocol !== "http:" || !priv || u.username || u.password) return "";
+    return u.origin;
+  } catch { return ""; }
+}
 const money = (cents, cur) => new Intl.NumberFormat("en", { style: "currency", currency: (cur || "EUR").toUpperCase() }).format((cents || 0) / 100);
 
 /* ------------------------------------------------------------------ settings and plans */
@@ -222,9 +232,10 @@ async function shopPage(env, url) {
   const st = await loadSettings(env);
   const plans = await loadPlans(env);
   const stripe = Boolean(st.stripeSecret), paypal = Boolean(st.paypalClientId && st.paypalSecret);
+  const portal = validPortal(url.searchParams.get("portal"));
   const msg = url.searchParams.get("e") ? `<p class="bad">${esc(url.searchParams.get("e"))}</p>` : "";
   const cards = plans.map((p) => `
-    <form class="card" method="post" action="/buy"><input type="hidden" name="plan" value="${esc(p.id)}">
+    <form class="card" method="post" action="/buy"><input type="hidden" name="plan" value="${esc(p.id)}"><input type="hidden" name="portal" value="${esc(portal)}">
       <h2 style="margin-top:0">${esc(p.name)}</h2><div class="price">${money(p.price, st.currency)}</div>
       <p class="mut">${esc(planDetails(p))}${p.description ? "<br>" + esc(p.description) : ""}</p>
       <div class="row">
@@ -242,7 +253,10 @@ async function orderPage(env, id, token) {
   let body;
   if (o.code) {
     body = `<h1>Thank you!</h1><p>Your code:</p><div class="code" id="c">${esc(o.code)}</div>
-      <p><button onclick="navigator.clipboard.writeText(document.getElementById('c').textContent)">Copy</button></p>
+      <p class="row"><button onclick="navigator.clipboard.writeText(document.getElementById('c').textContent)" class="alt">Copy</button>
+      ${o.portal ? `<a class="btn" id="go" href="${esc(o.portal + "/?code=" + encodeURIComponent(o.code))}">Connect now</a>` : ""}</p>
+      ${o.portal ? `<p class="mut" id="cd">Taking you back to the hotspot login in <b id="n">8</b> s … <a href="#" id="stop">stay here</a></p>
+      <script>var n=8,t=setInterval(function(){n--;document.getElementById('n').textContent=n;if(n<=0){clearInterval(t);location.href=document.getElementById('go').href}},1000);document.getElementById('stop').onclick=function(e){e.preventDefault();clearInterval(t);document.getElementById('cd').remove()}</script>` : ""}
       <p class="mut">${esc(o.plan.name)} · ${esc(planDetails(o.plan))}</p>
       <h2>How to use it</h2><ol><li>Connect to the WiFi hotspot.</li><li>Open any web page, the login page appears.</li><li>Enter the code above and tap sign in.</li></ol>
       <p class="mut">Keep this page or save the code. Order ${esc(o.id)}.</p>`;
@@ -256,22 +270,26 @@ async function orderPage(env, id, token) {
 
 /* ------------------------------------------------------------------ shop handlers */
 
+const origin0 = (url) => url.origin;
+
 async function buy(env, req, url) {
   const form = await req.formData();
   const plans = await loadPlans(env);
   const plan = plans.find((p) => p.id === form.get("plan"));
   const provider = form.get("provider");
   const st = await loadSettings(env);
-  const back = (m) => redirect("/?e=" + encodeURIComponent(m));
+  const portal = validPortal(form.get("portal"));
+  const home = origin0(url) + (portal ? "/?portal=" + encodeURIComponent(portal) : "/");
+  const back = (m) => redirect(home + (portal ? "&" : "?") + "e=" + encodeURIComponent(m));
   if (!plan) return back("Unknown plan");
-  const o = { id: rand(8), token: rand(16), plan, price: plan.price, currency: st.currency, status: "pending", provider, createdAt: Date.now() };
+  const o = { id: rand(8), token: rand(16), plan, price: plan.price, currency: st.currency, status: "pending", provider, portal, createdAt: Date.now() };
   const origin = url.origin;
   try {
     if (provider === "stripe" && st.stripeSecret) {
       const s = await stripeApi(st, "/checkout/sessions", {
         mode: "payment",
         success_url: `${origin}/order/${o.id}?t=${o.token}`,
-        cancel_url: origin + "/",
+        cancel_url: home,
         client_reference_id: o.id,
         "metadata[order_id]": o.id,
         "line_items[0][quantity]": "1",
@@ -291,7 +309,7 @@ async function buy(env, req, url) {
         body: JSON.stringify({
           intent: "CAPTURE",
           purchase_units: [{ custom_id: o.id, description: plan.name, amount: { currency_code: st.currency.toUpperCase(), value: (plan.price / 100).toFixed(2) } }],
-          application_context: { return_url: `${origin}/paypal/return?o=${o.id}&t=${o.token}`, cancel_url: origin + "/", user_action: "PAY_NOW" },
+          application_context: { return_url: `${origin}/paypal/return?o=${o.id}&t=${o.token}`, cancel_url: home, user_action: "PAY_NOW" },
         }),
       });
       const j = await r.json();

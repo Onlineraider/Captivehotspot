@@ -171,6 +171,7 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             put("greeting", cfg.greeting)
             put("accent", cfg.color.hex)
             put("methods", PortalPages.methodsJson(cfg))
+            put("portalUrl", PortalPages.portalUrl())
             put("registration", g.auth.registrationState(client.mac))
             put("usage", usageJson(client))
             put("timeoutMinutes", s.sessionTimeoutMin)

@@ -28,6 +28,10 @@ object PortalPages {
         put("shopUrl", cfg.shopUrl)
     }
 
+    /** Address under which guests can reach this portal directly (the shop sends them back here after paying). */
+    fun portalUrl(): String =
+        com.onlineraider.captivehotspot.CaptiveApp.graph.hotspot?.ip?.let { "http://$it:${com.onlineraider.captivehotspot.Ports.HTTP}" }.orEmpty()
+
     fun defaultPage(cfg: PortalConfig, lang: String = "de", logging: Boolean = false): String {
         val title = com.onlineraider.captivehotspot.data.PortalDefaults.titleFor(cfg.title, lang)
         val greeting = cfg.greeting
@@ -35,6 +39,7 @@ object PortalPages {
             put("methods", methodsJson(cfg))
             put("greeting", greeting)
             put("logging", logging)
+            put("portal", portalUrl())
         }.toString().replace("<", "\\u003c")
         return TEMPLATE
             .replace("%%TITLE%%", esc(title))
@@ -93,7 +98,7 @@ textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
 <p class="greet" id="greet">%%GREETING%%</p>
 
 <p class="hint" id="hint" hidden></p>
-<p class="hint" id="shopLine" hidden><a id="shopLink" href="#" target="_blank" rel="noopener"></a></p>
+<p class="hint" id="shopLine" hidden><a id="shopLink" href="#"></a></p>
 <form id="loginForm" autocomplete="off">
   <div id="codeBox" hidden><label for="code" id="lblCode">Zugangscode</label><input id="code" name="code" autocapitalize="off" autocomplete="off"></div>
   <div class="or" id="orBox" hidden><span id="orTxt">oder</span></div>
@@ -145,7 +150,7 @@ var M = CFG.methods;
 if(CFG.logging){ byId('logNote').textContent=T.logNote; show(byId('logNote'),true); }
 if(!CFG.greeting){ if(L==='de'){ byId('greet').textContent = M.open ? 'Tippe auf „Verbinden“, um das WLAN zu nutzen.' : 'Bitte melde dich an, um das Internet zu nutzen.'; } else { byId('greet').textContent = M.open ? 'Tap “Connect” to use the Wi-Fi.' : 'Please sign in to use the internet.'; } }
 show(byId('codeBox'), M.code || M.voucher); show(byId('userBox'), M.account);
-if(M.voucher && M.shopUrl){ byId('shopLink').href=M.shopUrl; byId('shopLink').textContent=T.shop; show(byId('shopLine'),true); }
+if(M.voucher && M.shopUrl){ var su=M.shopUrl; if(CFG.portal){ su+=(su.indexOf('?')<0?'?':'&')+'portal='+encodeURIComponent(CFG.portal); } byId('shopLink').href=su; byId('shopLink').textContent=T.shop; show(byId('shopLine'),true); }
 byId('orTxt').textContent=T.or; show(byId('orBox'), (M.code||M.voucher) && M.account); byId('hint').textContent=T.hintBoth; show(byId('hint'), (M.code||M.voucher) && M.account); show(byId('toReg'), M.register); show(byId('msgBox'), M.approval);
 function api(path, body){
   return fetch(path,{method: body?'POST':'GET',headers:{'Content-Type':'application/json'},body: body?JSON.stringify(body):undefined,cache:'no-store'})
@@ -173,7 +178,9 @@ function applyState(s){
   else if(s.registration==='rejected'){ byId('pendingNote').textContent=T.appRejected; show(byId('pendingNote'),true); }
   else { show(byId('pendingNote'),false); }
 }
-api('/api/status').then(function(s){ if(s.preview) show(byId('previewBadge'),true); if(s.authenticated && !s.preview){ done(); } else { applyState(s); if(s.usage && s.usage.exceeded && !s.preview){ byId('err').textContent=(s.usage.reason||T.limitHit); } } }).catch(function(){});
+var autoCode=null; try{ autoCode=new URLSearchParams(location.search).get('code'); }catch(e){}
+if(autoCode && (M.code||M.voucher)){ byId('code').value=autoCode.slice(0,80); try{ history.replaceState(null,'',location.pathname); }catch(e){} } else { autoCode=null; }
+api('/api/status').then(function(s){ if(s.preview) show(byId('previewBadge'),true); if(s.authenticated && !s.preview){ done(); } else { applyState(s); if(autoCode && s.registration!=='pending'){ byId('loginForm').dispatchEvent(new Event('submit',{cancelable:true})); } if(s.usage && s.usage.exceeded && !s.preview){ byId('err').textContent=(s.usage.reason||T.limitHit); } } }).catch(function(){});
 byId('loginForm').addEventListener('submit',function(e){
   e.preventDefault(); byId('err').textContent=''; byId('go').disabled=true;
   var b={}; if(M.code||M.voucher) b.code=byId('code').value.trim(); if(M.account){ b.username=byId('user').value.trim(); b.password=byId('pass').value; }
