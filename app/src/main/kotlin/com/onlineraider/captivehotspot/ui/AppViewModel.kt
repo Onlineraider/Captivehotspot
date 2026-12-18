@@ -49,6 +49,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val portal = g.state
     val rootStatus: StateFlow<RootStatus> = RootShell.status
 
+    // ------------------------------------------------------------ vouchers
+    val vouchers get() = g.vouchers.vouchers
+    val adminError get() = g.adminError
+    fun setVouchersEnabled(v: Boolean) = g.settings.update { copy(vouchersEnabled = v) }
+    fun setAcceptSigned(v: Boolean) = g.settings.update { copy(acceptSignedCodes = v) }
+    fun setShopUrl(v: String) = g.settings.update { copy(shopUrl = v.trim().take(300)) }
+    fun setAdminApi(v: Boolean) = g.settings.update { copy(adminApiEnabled = v) }
+    fun setAdminPort(v: Int) = g.settings.update { copy(adminApiPort = v) }
+    fun newVoucherSecret() = g.settings.update { copy(voucherSecret = com.onlineraider.captivehotspot.data.VoucherManager.newKey()) }
+    fun newAdminKey() = g.settings.update { copy(adminApiKey = com.onlineraider.captivehotspot.data.VoucherManager.newKey("cph_")) }
+    fun createVouchers(plan: com.onlineraider.captivehotspot.data.VoucherPlan, count: Int, note: String) =
+        g.vouchers.create(plan, count, note)
+    fun revokeVoucher(code: String, on: Boolean) { g.vouchers.revoke(code, on) }
+    fun deleteVoucher(code: String) { g.vouchers.delete(code) }
+
     // ------------------------------------------------------------ updates
     val updateUi = kotlinx.coroutines.flow.MutableStateFlow(com.onlineraider.captivehotspot.update.UpdateUi())
     val currentVersion: Pair<String, Long> = com.onlineraider.captivehotspot.update.Updater.current(app)

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
@@ -64,7 +65,7 @@ private val TIMEOUTS = listOf(
 )
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, onOpenWebFilter: () -> Unit, onOpenVpn: () -> Unit, onOpenHotspot: () -> Unit, onOpenUpdate: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: () -> Unit, onOpenWebFilter: () -> Unit, onOpenVpn: () -> Unit, onOpenHotspot: () -> Unit, onOpenUpdate: () -> Unit, onOpenVouchers: () -> Unit, modifier: Modifier = Modifier) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val root by vm.rootStatus.collectAsStateWithLifecycle()
     val portal by vm.portal.collectAsStateWithLifecycle()
@@ -170,6 +171,17 @@ fun SettingsScreen(vm: AppViewModel, onOpenAccounts: () -> Unit, onOpenLimits: (
                 "VPN-Weiterleitung",
                 if (settings.vpnEnabled) (if (settings.vpnDefault) "An · Standard: VPN" else "An · Standard: direkt") else "Aus",
                 Icons.Rounded.VpnKey, stackedShape(1, 2), onClick = onOpenVpn,
+            ) { Icon(Icons.Rounded.ChevronRight, null) }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            SectionHeader("Verkauf")
+            Spacer(Modifier.height(4.dp))
+            val vcs by vm.vouchers.collectAsStateWithLifecycle()
+            ListRow(
+                "Vouchers & Bezahl-Hotspot",
+                if (settings.vouchersEnabled) Strings.trf("An · %d aktiv", vcs.count { it.state() == com.onlineraider.captivehotspot.data.VoucherState.ACTIVE }) else Strings.tr("Aus"),
+                Icons.Rounded.ConfirmationNumber, stackedShape(0, 1), onClick = onOpenVouchers,
             ) { Icon(Icons.Rounded.ChevronRight, null) }
         }
 
