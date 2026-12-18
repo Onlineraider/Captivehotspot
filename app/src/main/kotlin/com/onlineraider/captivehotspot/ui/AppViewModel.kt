@@ -63,6 +63,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun setAdminApi(v: Boolean) = g.settings.update { copy(adminApiEnabled = v) }
     fun setAdminPort(v: Int) = g.settings.update { copy(adminApiPort = v) }
+    /** Takes over an existing backend key (64 hex characters) so codes made by an existing backend keep working. */
+    fun importVoucherSecret(text: String): Boolean {
+        val k = text.trim().lowercase()
+        if (!Regex("^[0-9a-f]{64}$").matches(k)) return false
+        g.settings.update { copy(voucherSecret = k) }
+        return true
+    }
+
+    fun importAdminKey(text: String): Boolean {
+        val k = text.trim()
+        if (!Regex("^cph_[0-9a-fA-F]{32,128}$").matches(k)) return false
+        g.settings.update { copy(adminApiKey = k) }
+        return true
+    }
+
     fun newVoucherSecret() = g.settings.update { copy(voucherSecret = com.onlineraider.captivehotspot.data.VoucherManager.newKey()) }
     fun newAdminKey() = g.settings.update { copy(adminApiKey = com.onlineraider.captivehotspot.data.VoucherManager.newKey("cph_")) }
     fun createVouchers(plan: com.onlineraider.captivehotspot.data.VoucherPlan, count: Int, note: String) =

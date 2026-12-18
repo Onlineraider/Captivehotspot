@@ -45,6 +45,7 @@ import com.onlineraider.captivehotspot.data.VoucherState
 import com.onlineraider.captivehotspot.data.walledHosts
 import com.onlineraider.captivehotspot.ui.AppViewModel
 import com.onlineraider.captivehotspot.ui.components.Caption
+import com.onlineraider.captivehotspot.ui.components.ChoiceRow
 import com.onlineraider.captivehotspot.ui.components.DetailSheet
 import com.onlineraider.captivehotspot.ui.components.ListRow
 import com.onlineraider.captivehotspot.ui.components.SectionHeader
@@ -101,6 +102,8 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     var detail by remember { mutableStateOf<String?>(null) }
     var showAll by remember { mutableStateOf(false) }
     var confirmKey by remember { mutableStateOf<String?>(null) }
+    var importKey by remember { mutableStateOf<String?>(null) }
+    var filter by remember { mutableStateOf(0) }
     fun copy(text: String) {
         clipboard.setText(AnnotatedString(text))
         android.widget.Toast.makeText(ctx, Strings.tr("Kopiert"), android.widget.Toast.LENGTH_SHORT).show()
@@ -108,7 +111,15 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
 
     val now = System.currentTimeMillis()
     val sorted = remember(all) { all.sortedByDescending { it.createdAt } }
-    val shown = if (showAll) sorted else sorted.take(30)
+    val filtered = sorted.filter {
+        when (filter) {
+            1 -> it.state(now) == VoucherState.ACTIVE
+            2 -> it.state(now) == VoucherState.UNUSED
+            3 -> it.source == "signed"
+            else -> true
+        }
+    }
+    val shown = if (showAll) filtered else filtered.take(30)
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -140,21 +151,26 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         }
 
         SectionHeader("Codes")
+        if (sorted.isNotEmpty()) {
+            ChoiceRow(listOf(Strings.tr("Alle"), Strings.tr("Aktiv"), Strings.tr("Unbenutzt"), Strings.tr("Offline")), filter, { filter = it; showAll = false })
+        }
         if (sorted.isEmpty()) {
             Caption("Noch keine Codes. Erstelle welche hier oder über die API.", inset = 4.dp)
+        } else if (filtered.isEmpty()) {
+            Caption("Keine Codes in dieser Ansicht.", inset = 4.dp)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 shown.forEachIndexed { i, v ->
                     val st = v.state(now)
                     ListRow(
                         VoucherCodes.display(v.code),
-                        stateLabel(st) + " · " + planLine(v) + (if (v.note.isNotBlank()) " · ${v.note}" else ""),
+                        stateLabel(st) + (if (v.source == "signed") " · " + Strings.tr("Offline-Code") else "") + " · " + planLine(v) + (if (v.note.isNotBlank()) " · ${v.note}" else ""),
                         stateIcon(st), stackedShape(i, shown.size), dimmed = st != VoucherState.ACTIVE && st != VoucherState.UNUSED,
                         onClick = { detail = v.code },
                     )
                 }
             }
-            if (sorted.size > shown.size) TextButton(onClick = { showAll = true }) { Text(Strings.trf("Alle %d anzeigen", sorted.size)) }
+            if (filtered.size > shown.size) TextButton(onClick = { showAll = true }) { Text(Strings.trf("Alle %d anzeigen", filtered.size)) }
         }
 
         SectionHeader("Verkauf")
@@ -202,7 +218,7 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             ListRow(
                 "Backend-Schlüssel", s.voucherSecret.take(8) + "…" + s.voucherSecret.takeLast(4) + " · " + Strings.tr("Antippen zum Kopieren"),
                 Icons.Rounded.Key, stackedShape(1, 2), onClick = { copy(s.voucherSecret) },
-            ) { TextButton(onClick = { confirmKey = "secret" }) { Text("Neu") } }
+            ) { Row { TextButton(onClick = { importKey = "secret" }) { Text("Import") }; TextButton(onClick = { confirmKey = "secret" }) { Text("Neu") } } }
         }
 
         SectionHeader("API fürs Backend")
@@ -214,7 +230,7 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             ListRow(
                 "API-Schlüssel", s.adminApiKey.take(8) + "…" + s.adminApiKey.takeLast(4) + " · " + Strings.tr("Antippen zum Kopieren"),
                 Icons.Rounded.Key, stackedShape(1, 2), onClick = { copy(s.adminApiKey) },
-            ) { TextButton(onClick = { confirmKey = "api" }) { Text("Neu") } }
+            ) { Row { TextButton(onClick = { importKey = "api" }) { Text("Import") }; TextButton(onClick = { confirmKey = "api" }) { Text("Neu") } } }
         }
         var portText by remember(s.adminApiPort) { mutableStateOf(s.adminApiPort.toString()) }
         UnitField(
@@ -239,6 +255,35 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             text = { SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.verticalScroll(rememberScrollState())) } },
             confirmButton = { TextButton(onClick = { copy(text); created = null }) { Text("Kopieren") } },
             dismissButton = { TextButton(onClick = { created = null }) { Text("Schließen") } },
+        )
+    }
+    importKey?.let { which ->
+        var text by remember(which) { mutableStateOf("") }
+        var bad by remember(which) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { importKey = null },
+            title = { Text(if (which == "secret") "Backend-Schlüssel importieren" else "API-Schlüssel importieren") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (which == "secret") "Füge den vorhandenen Schlüssel deines Backends ein (64 Hex-Zeichen). Damit bleiben schon verkaufte, noch nicht eingelöste signierte Codes gültig."
+                        else "Füge den vorhandenen API-Schlüssel ein (cph_…).",
+                    )
+                    OutlinedTextField(
+                        value = text, onValueChange = { text = it; bad = false }, isError = bad, singleLine = true,
+                        label = { Text("Schlüssel") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (bad) Text("Ungültiger Schlüssel.", color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { clipboard.getText()?.text?.let { text = it; bad = false } }) { Text("Aus Zwischenablage einfügen") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ok = if (which == "secret") vm.importVoucherSecret(text) else vm.importAdminKey(text)
+                    if (ok) importKey = null else bad = true
+                }) { Text("Importieren") }
+            },
+            dismissButton = { TextButton(onClick = { importKey = null }) { Text("Abbrechen") } },
         )
     }
     confirmKey?.let { which ->
@@ -318,7 +363,7 @@ private fun VoucherSheet(vm: AppViewModel, v: Voucher, onCopy: (String) -> Unit,
             (v.usedSeconds.toFloat() / v.timeSeconds).coerceIn(0f, 1f), v.usedSeconds >= v.timeSeconds,
         )
         val lines = buildList {
-            add(Strings.tr("Erstellt") + ": " + dateText(v.createdAt) + " (" + v.source + ")")
+            add(Strings.tr(if (v.source == "signed") "Offline-Code, bei Einlösung angelegt" else "Erstellt") + ": " + dateText(v.createdAt))
             if (v.redeemedAt > 0) add(Strings.tr("Eingelöst") + ": " + dateText(v.redeemedAt))
             if (v.expiresAt > 0) add(Strings.tr("Gültig bis") + ": " + dateText(v.expiresAt))
             if (v.redeemedAt == 0L && v.redeemBy > 0) add(Strings.tr("Einlösbar bis") + ": " + dateText(v.redeemBy))
