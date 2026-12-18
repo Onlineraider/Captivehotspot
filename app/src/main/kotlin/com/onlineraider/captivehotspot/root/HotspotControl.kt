@@ -75,43 +75,59 @@ object HotspotControl {
         return null to text
     }
 
+    /**
+     * 6 GHz: first with an explicit channel inside the range that is allowed in Europe (channel 37 = 6135 MHz, 80 MHz wide).
+     * That is what works where automatic channel selection is refused (confirmed on a Pixel with region DE:
+     * `-b 6 -w 80 -f 6135`). Then plain `-b 6`, then whatever channel/frequency option this Android's usage text offers.
+     * Returns the hotspot (or null), the last output and the extra arguments of the last attempt.
+     */
+    private suspend fun startSix(base: String, manualIface: String?, seconds: Int): Triple<Hotspot?, String, String> {
+        var text = ""
+        var last = ""
+        var tried = 0
+        suspend fun go(extra: String): Hotspot? {
+            if (tried++ > 0) { RootShell.run("$CMD wifi stop-softap 2>&1"); delay(1500) }
+            val r = attempt(if (extra.isEmpty()) base else "$base $extra", manualIface, seconds)
+            text = r.second; last = extra
+            return r.first
+        }
+        go("-w 80 -f 6135")?.let { return Triple(it, text, last) }
+        go("-f 6135")?.let { return Triple(it, text, last) }
+        go("")?.let { return Triple(it, text, last) }
+        val u = usage()
+        for (extra in sixGhzExtras(u)) go(extra)?.let { return Triple(it, text, last) }
+        return Triple(null, text + (if (u.isNotBlank()) "\n\nUsage:\n$u" else ""), last)
+    }
+
     suspend fun start(ssid: String, sec: HotspotSecurity, pass: String, band: String, manualIface: String?): HotspotStartResult {
         validate(ssid, sec, pass, band)?.let { return HotspotStartResult(null, it) }
         val pw = if (sec.needsPassword) " ${q(pass)}" else ""
         val base = "${q(ssid)} ${sec.arg}$pw -b $band"
         val shownBase = "${q(ssid)} ${sec.arg}${if (sec.needsPassword) " '***'" else ""} -b $band"
-        var (hs, text) = attempt(base, manualIface, 10)
+        val hs: Hotspot?
+        val text: String
         var shown = "cmd wifi start-softap $shownBase"
-        var u = ""
-        if (hs == null && band == "6") {
-            u = usage()
-            for (extra in sixGhzExtras(u)) {
-                RootShell.run("$CMD wifi stop-softap 2>&1"); delay(1500)
-                val r = attempt("$base $extra", manualIface, 10)
-                hs = r.first; text = r.second; shown = "cmd wifi start-softap $shownBase $extra"
-                if (hs != null) break
-            }
+        if (band == "6") {
+            val r = startSix(base, manualIface, 10)
+            hs = r.first; text = r.second
+            if (r.third.isNotEmpty()) shown += " ${r.third}"
+        } else {
+            val r = attempt(base, manualIface, 10)
+            hs = r.first; text = r.second
         }
-        report(shown, text, hs != null, u)
+        report(shown, text, hs != null)
         return HotspotStartResult(hs, text)
     }
 
     /** Tries a short 6 GHz (WPA3) test hotspot. True only if it really comes up. The hotspot is stopped again afterwards. */
     suspend fun probeSixGhz(manualIface: String?): Boolean {
         val base = "${q("cph-6ghz-test")} wpa3 ${q("probe-12345678")} -b 6"
-        var (hs, text) = attempt(base, manualIface, 8)
-        var shown = "cmd wifi start-softap 'cph-6ghz-test' wpa3 '***' -b 6 (6 GHz test)"
-        val u = if (hs == null) usage() else ""
-        if (hs == null) for (extra in sixGhzExtras(u)) {
-            RootShell.run("$CMD wifi stop-softap 2>&1"); delay(1500)
-            val r = attempt("$base $extra", manualIface, 8)
-            hs = r.first; text = r.second; shown = "cmd wifi start-softap 'cph-6ghz-test' wpa3 '***' -b 6 $extra (6 GHz test)"
-            if (hs != null) break
-        }
-        report(shown, text, hs != null, u)
+        val r = startSix(base, manualIface, 8)
+        val shown = "cmd wifi start-softap 'cph-6ghz-test' wpa3 '***' -b 6 ${r.third} (6 GHz test)".replace("  ", " ")
+        report(shown, r.second, r.first != null)
         RootShell.run("$CMD wifi stop-softap 2>&1")
         delay(1500)
-        return hs != null
+        return r.first != null
     }
 
     suspend fun stop(): String =
