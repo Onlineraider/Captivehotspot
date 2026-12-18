@@ -78,6 +78,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** Checks a code without using it up (no device is bound). */
+    fun checkVoucher(input: String): com.onlineraider.captivehotspot.data.RedeemResult = g.vouchers.redeem(input, null)
+
     fun newVoucherSecret() = g.settings.update { copy(voucherSecret = com.onlineraider.captivehotspot.data.VoucherManager.newKey()) }
     fun newAdminKey() = g.settings.update { copy(adminApiKey = com.onlineraider.captivehotspot.data.VoucherManager.newKey("cph_")) }
     fun createVouchers(plan: com.onlineraider.captivehotspot.data.VoucherPlan, count: Int, note: String) =

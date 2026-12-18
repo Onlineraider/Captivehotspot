@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.onlineraider.captivehotspot.Strings
 import com.onlineraider.captivehotspot.data.Voucher
+import com.onlineraider.captivehotspot.data.RedeemResult
 import com.onlineraider.captivehotspot.data.VoucherCodes
 import com.onlineraider.captivehotspot.data.VoucherPlan
 import com.onlineraider.captivehotspot.data.VoucherState
@@ -103,6 +104,7 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
     var showAll by remember { mutableStateOf(false) }
     var confirmKey by remember { mutableStateOf<String?>(null) }
     var importKey by remember { mutableStateOf<String?>(null) }
+    var check by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(0) }
     fun copy(text: String) {
         clipboard.setText(AnnotatedString(text))
@@ -140,6 +142,7 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Button(onClick = { create = true }, modifier = Modifier.fillMaxWidth()) { Text("Codes erstellen") }
+                FilledTonalButton(onClick = { check = true }, modifier = Modifier.fillMaxWidth()) { Text("Code prüfen") }
             }
         }
 
@@ -257,6 +260,7 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             dismissButton = { TextButton(onClick = { created = null }) { Text("Schließen") } },
         )
     }
+    if (check) CheckDialog(vm, all, onDismiss = { check = false }, onOpen = { check = false; detail = it })
     importKey?.let { which ->
         var text by remember(which) { mutableStateOf("") }
         var bad by remember(which) { mutableStateOf(false) }
@@ -304,6 +308,58 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
         val v = all.firstOrNull { it.code == code }
         if (v == null) detail = null else VoucherSheet(vm, v, onCopy = ::copy) { detail = null }
     }
+}
+
+@Composable
+private fun CheckDialog(vm: AppViewModel, all: List<Voucher>, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    var text by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<RedeemResult?>(null) }
+    val now = System.currentTimeMillis()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Code prüfen") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it; result = null }, singleLine = true,
+                    label = { Text("Code") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { clipboard.getText()?.text?.let { text = it; result = vm.checkVoucher(it) } }) { Text("Einfügen") }
+                    Button(onClick = { result = vm.checkVoucher(text) }, enabled = text.isNotBlank()) { Text("Prüfen") }
+                }
+                when (val r = result) {
+                    null -> Caption("Der Code wird nur geprüft, nicht eingelöst.", inset = 0.dp)
+                    is RedeemResult.Fail -> Text(Strings.tr(r.message), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
+                    is RedeemResult.Ok -> {
+                        val v = r.voucher
+                        val stored = all.any { it.code == v.code }
+                        Text(Strings.tr("Gültig"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                        Text(planLine(v))
+                        Text(
+                            Strings.tr(
+                                when {
+                                    v.source == "signed" && !stored -> "Offline-Code, noch nicht eingelöst"
+                                    v.redeemedAt == 0L -> "Noch nicht eingelöst"
+                                    else -> "Bereits in Benutzung"
+                                },
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (v.redeemedAt == 0L && v.redeemBy > 0) Text(Strings.tr("Einlösbar bis") + ": " + dateText(v.redeemBy))
+                        if (v.expiresAt > 0) Text(Strings.tr("Gültig bis") + ": " + dateText(v.expiresAt))
+                        if (v.redeemedAt > 0) Text(Strings.tr("Geräte") + ": ${v.devices.size} / ${v.maxDevices}")
+                        if (v.devices.size >= v.maxDevices && v.redeemedAt > 0) Text(Strings.tr("Alle Geräteplätze sind belegt."), color = MaterialTheme.colorScheme.error)
+                        if (v.dataMb > 0 && v.redeemedAt > 0) Text(Strings.tr("Datenvolumen") + ": " + bytesText(v.usedBytes) + " / " + mbText(v.dataMb))
+                        if (v.timeMin > 0 && v.redeemedAt > 0) Text(Strings.tr("Online-Zeit") + ": " + minText(v.usedSeconds / 60) + " / " + minText(v.timeMin))
+                        if (stored) TextButton(onClick = { onOpen(v.code) }) { Text("Details öffnen") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Schließen") } },
+    )
 }
 
 @Composable
