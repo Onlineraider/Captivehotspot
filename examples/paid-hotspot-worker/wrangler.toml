@@ -6,7 +6,7 @@ compatibility_date = "2024-11-01"
 # and paste the id it prints here.
 [[kv_namespaces]]
 binding = "DB"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "360717b40d6742dfaa34ffce75f3c727"
 
 # Optional: everything below can also be set in the admin panel. Worker secrets
 # (npx wrangler secret put NAME) always win over values saved in the panel.
