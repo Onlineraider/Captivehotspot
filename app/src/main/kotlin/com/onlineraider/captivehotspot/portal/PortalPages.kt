@@ -120,19 +120,20 @@ textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
 
 <div class="note" id="pendingNote" hidden></div>
 <p class="err" id="err" role="alert"></p>
-<div class="ok" id="ok" hidden><div class="tick">&#10003;</div><h1 id="okTitle">Du bist verbunden</h1><p class="greet" id="okText">Du kannst dieses Fenster schließen und das Internet nutzen.</p><div class="usage" id="usage" hidden></div><p class="hint" id="vInfo" hidden></p></div>
+<div class="ok" id="ok" hidden><div class="tick">&#10003;</div><h1 id="okTitle">Du bist verbunden</h1><p class="greet" id="okText">Du kannst dieses Fenster schließen und das Internet nutzen.</p><div class="usage" id="usage" hidden></div><p class="hint" id="vInfo" hidden></p>
+<div id="vCodeBox" hidden style="margin-top:14px;text-align:center"><small id="vCodeLbl"></small><div id="vCodeVal" style="font:700 1.25rem ui-monospace,monospace;letter-spacing:.04em;word-break:break-all;margin:4px 0"></div><button class="link" id="vCodeCopy" type="button"></button><p class="hint" id="vCodeHint"></p></div></div>
 <p class="note" id="logNote" hidden></p>
 </main>
 <script>
 var CFG = %%CFG%%;
 var L = (navigator.language || 'de').toLowerCase().indexOf('de') === 0 ? 'de' : 'en';
 var T = {
-  de:{vcode:'Voucher-Code',codeV:'Zugangs- oder Voucher-Code',shop:'Code kaufen',validUntil:'Gültig bis',or:'oder',hintBoth:'Gib nur den Zugangscode ein – oder melde dich mit Benutzername und Passwort an.',connect:'Verbinden',code:'Zugangscode',user:'Benutzername',pass:'Passwort',mail:'E-Mail (optional)',reg:'Registrieren',toReg:'Neu hier? Registrieren',back:'Zurück zur Anmeldung',ok:'Du bist verbunden',okText:'Du kannst dieses Fenster schließen und das Internet nutzen.',
+  de:{yourCode:'Dein Code',copy:'Kopieren',copied:'Kopiert',keepCode:'Notiere dir den Code: Du brauchst ihn für weitere Geräte. Auf diesem Gerät bleibst du verbunden. Diese Seite mit deinem Restvolumen erreichst du im Hotspot-WLAN jederzeit unter',vcode:'Voucher-Code',codeV:'Zugangs- oder Voucher-Code',shop:'Code kaufen',validUntil:'Gültig bis',or:'oder',hintBoth:'Gib nur den Zugangscode ein – oder melde dich mit Benutzername und Passwort an.',connect:'Verbinden',code:'Zugangscode',user:'Benutzername',pass:'Passwort',mail:'E-Mail (optional)',reg:'Registrieren',toReg:'Neu hier? Registrieren',back:'Zurück zur Anmeldung',ok:'Du bist verbunden',okText:'Du kannst dieses Fenster schließen und das Internet nutzen.',
       logNote:'Aus Sicherheitsgründen werden die aufgerufenen Domains (Websites) protokolliert.',
       pending:'Registrierung gespeichert. Ein Administrator muss dein Konto noch freigeben.',net:'Netzwerkfehler. Bitte erneut versuchen.',preview:'Vorschau',
       regMsg:'Bewerbungstext',regMsgHint:'Warum möchtest du Zugang? (z. B. Name, Zimmer, Anlass)',applied:'Bewerbung gesendet. Sobald ein Administrator sie annimmt, bist du automatisch verbunden.',
       appPending:'Deine Registrierung wird geprüft. Diese Seite aktualisiert sich automatisch.',appRejected:'Deine Registrierung wurde abgelehnt.',dataLbl:'Datenvolumen',timeLbl:'Zeit',left:'übrig',resets:'Zurückgesetzt am',limitHit:'Limit erreicht'},
-  en:{vcode:'Voucher code',codeV:'Access or voucher code',shop:'Buy a code',validUntil:'Valid until',or:'or',hintBoth:'Enter just the access code – or sign in with username and password.',connect:'Connect',code:'Access code',user:'Username',pass:'Password',mail:'Email (optional)',reg:'Register',toReg:'New here? Register',back:'Back to sign in',ok:'You are connected',okText:'You can close this window and use the internet.',
+  en:{yourCode:'Your code',copy:'Copy',copied:'Copied',keepCode:'Keep this code: you need it for more devices. This device stays connected. You can open this page with your remaining quota any time on the hotspot WiFi at',vcode:'Voucher code',codeV:'Access or voucher code',shop:'Buy a code',validUntil:'Valid until',or:'or',hintBoth:'Enter just the access code – or sign in with username and password.',connect:'Connect',code:'Access code',user:'Username',pass:'Password',mail:'Email (optional)',reg:'Register',toReg:'New here? Register',back:'Back to sign in',ok:'You are connected',okText:'You can close this window and use the internet.',
       logNote:'For security reasons the domains (websites) you visit are logged.',
       pending:'Registration saved. An administrator still has to approve your account.',net:'Network error. Please try again.',preview:'Preview',
       regMsg:'Application text',regMsgHint:'Why do you need access? (e.g. name, room, occasion)',applied:'Application sent. You will be connected automatically once an administrator accepts it.',
@@ -169,7 +170,11 @@ function renderUsage(u){
   if(u.resetsAt){ h+='<small>'+T.resets+' '+new Date(u.resetsAt*1000).toLocaleString()+'</small>'; }
   el.innerHTML=h; show(el,true);
 }
-function refreshUsage(){ api('/api/status').then(function(r){ renderUsage(r.usage); var v=byId('vInfo'); if(r.voucher&&r.voucher.expiresAt){ v.textContent=T.validUntil+' '+new Date(r.voucher.expiresAt*1000).toLocaleString(); show(v,true);} else show(v,false); }).catch(function(){}); }
+function copyText(t){ try{ if(navigator.clipboard&&window.isSecureContext){ navigator.clipboard.writeText(t); return true; } var a=document.createElement('textarea'); a.value=t; a.style.position='fixed'; a.style.opacity='0'; document.body.appendChild(a); a.select(); var ok=document.execCommand('copy'); document.body.removeChild(a); return ok; }catch(e){ return false; } }
+function showCode(v){ var b=byId('vCodeBox'); if(!v||!v.code){ show(b,false); return; } byId('vCodeLbl').textContent=T.yourCode; byId('vCodeVal').textContent=v.code; byId('vCodeCopy').textContent=T.copy;
+  byId('vCodeHint').textContent=T.keepCode+(CFG.portal?' '+CFG.portal.replace('http://',''):'')+'.'; show(b,true); }
+byId('vCodeCopy').addEventListener('click',function(){ var c=byId('vCodeVal').textContent; if(copyText(c)){ byId('vCodeCopy').textContent=T.copied; setTimeout(function(){ byId('vCodeCopy').textContent=T.copy; },1500); } });
+function refreshUsage(){ api('/api/status').then(function(r){ renderUsage(r.usage); showCode(r.voucher); var v=byId('vInfo'); if(r.voucher&&r.voucher.expiresAt){ v.textContent=T.validUntil+' '+new Date(r.voucher.expiresAt*1000).toLocaleString(); show(v,true);} else show(v,false); }).catch(function(){}); }
 setInterval(function(){ if(isDone) refreshUsage(); },15000);
 var pollTimer=null;
 function applyState(s){

@@ -181,6 +181,7 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             put("voucher", if (vch != null) JSONObject()
                 .put("state", vch.state().name.lowercase())
                 .put("expiresAt", if (vch.expiresAt > 0) vch.expiresAt / 1000 else JSONObject.NULL)
+                .put("code", com.onlineraider.captivehotspot.data.VoucherCodes.display(vch.code))
                 .put("devices", vch.devices.size).put("maxDevices", vch.maxDevices) else JSONObject.NULL)
         }
     }
@@ -231,6 +232,7 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
         if (!authorized) {
             o.put("user-portal-url", portalUrl(session, loopback))
         }
+        if (authorized) o.put("venue-info-url", portalUrl(session, loopback)) // status page with the remaining quota
         val s = g.settings.value
         val dev = client.mac?.let { g.devices.get(it) }
         if (authorized && dev != null) {

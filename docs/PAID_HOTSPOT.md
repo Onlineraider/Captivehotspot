@@ -141,6 +141,16 @@ A shop can use it to send the customer back after paying:
 
 The built-in portal page supports this. A custom portal page can read `portalUrl` from `/api/status` and the `code` query parameter itself.
 
+## Not losing the code
+
+- After signing in with a voucher, the portal's status page shows the code (with a copy button), the remaining quota, the expiry and the portal address.
+  That page is reachable any time on the hotspot WiFi at `http://<gateway>:8080` (shown on the page), so guests can bookmark it.
+- The device stays signed in on reconnect; the code is only needed again for **other** devices (up to `maxDevices`).
+- The shop's order page keeps the code too (it is the link the customer was sent to after paying).
+- The portal also answers the captive-portal API (RFC 8908, `/captive-api`) with a `venue-info-url` for signed-in clients.
+  Android only shows its "connected, tap to view website" entry when the network announces that API through DHCP option 114 or
+  router advertisements, which the phone's built-in hotspot does not let apps configure. So do not rely on it.
+
 ## Security notes
 
 - Rotate keys in the app if they leak. Rotating the **Backend key** invalidates all signed codes not yet redeemed; rotating the **API key** locks out the old backend.

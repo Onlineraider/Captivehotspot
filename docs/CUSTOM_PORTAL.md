@@ -53,7 +53,7 @@ readable) and `message` (translated by the client's `Accept-Language`, ready to 
 ```
 * `methods` tells you which forms to show. `open:true` = nothing configured, an empty login succeeds.
 * `portalUrl`: the address of the portal (`http://<gateway>:8080`), added to the shop link as `?portal=`. A portal page can prefill and submit a code from the `code` query parameter (`/?code=XXXX`); the built-in page does so.
-* `methods.voucher`: voucher codes are accepted. Send them in the same `code` field of the login. `methods.shopUrl` (optional) is a link to buy codes. After login `/api/status` contains a `voucher` object (`state`, `expiresAt`, `devices`, `maxDevices`). See [PAID_HOTSPOT.md](PAID_HOTSPOT.md).
+* `methods.voucher`: voucher codes are accepted. Send them in the same `code` field of the login. `methods.shopUrl` (optional) is a link to buy codes. After login `/api/status` contains a `voucher` object (`code`, `state`, `expiresAt`, `devices`, `maxDevices`). See [PAID_HOTSPOT.md](PAID_HOTSPOT.md).
 * `methods.approval`: registration must be accepted by the admin → show an application text field (`message`).
 * `registration`: `none | pending | approved | rejected` for this device (see §5).
 * `webLog`: `true` while the admin logs visited domains – show a notice to your visitors.
