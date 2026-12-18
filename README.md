@@ -31,6 +31,10 @@ eBPF/hardware tethering offload can keep *already established* flows alive after
 enable **Tethering offload off** in the settings if that matters to you (restored on cleanup).
 iptables is required (nftables-only devices are not supported).
 
+## Paid hotspot
+
+Voucher codes with data/time/validity/device limits, created in the app, by a REST API or as offline-signed codes from your backend: see [docs/PAID_HOTSPOT.md](docs/PAID_HOTSPOT.md).
+
 ## Build
 
 CI builds the APK on every push (GitHub Actions → *Build APK* → artifact `CaptiveHotspot-apk`).
