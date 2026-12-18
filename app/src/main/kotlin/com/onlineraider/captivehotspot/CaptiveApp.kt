@@ -59,6 +59,8 @@ class AppGraph(val app: Application) {
     val vpnStatus = MutableStateFlow(com.onlineraider.captivehotspot.root.VpnStatus())
     /** Non-null when the kernel refused the TTL rule (e.g. no xt_TTL). */
     val ttlProblem = MutableStateFlow<String?>(null)
+    /** Non-null when the voucher API could not start. */
+    val adminError = MutableStateFlow<String?>(null)
     /** True when this app switched the hotspot on, so stopping the portal switches it off again. */
     @Volatile var hsStartedByApp = false
 

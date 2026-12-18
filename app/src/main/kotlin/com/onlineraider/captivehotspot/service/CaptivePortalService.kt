@@ -109,7 +109,7 @@ class CaptivePortalService : Service() {
                     delay(3000)
                 }
             } finally {
-                g.host.stopDns()
+                g.host.stopDns(); g.host.syncAdmin(false, 0); g.adminError.value = null
                 g.host.releaseWeb()
             }
         } finally {
@@ -185,6 +185,7 @@ class CaptivePortalService : Service() {
                 if (g.devices.get(mac)?.hostname != h) g.devices.update(mac) { it.copy(hostname = h) }
             }
         }
+        g.adminError.value = g.host.syncAdmin(s.adminApiEnabled, s.adminApiPort)
         // session timeouts
         for (d in g.devices.all()) {
             if (d.authenticated && d.authMethod == "voucher" && !g.vouchers.usable(d.voucher, now)) {

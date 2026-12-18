@@ -36,6 +36,30 @@ class PortalServerHost(private val g: AppGraph) {
         }
     }
 
+    private var admin: AdminApiServer? = null
+    private var adminPort = 0
+
+    /** Starts/stops/moves the voucher admin API to match the settings; returns an error text or null. */
+    @Synchronized
+    fun syncAdmin(enabled: Boolean, port: Int): String? {
+        if (!enabled || port !in 1024..65535) {
+            if (admin != null) { runCatching { admin?.stop() }; admin = null }
+            return null
+        }
+        if (admin != null && adminPort == port) return null
+        runCatching { admin?.stop() }
+        admin = null
+        val s = AdminApiServer(g, port)
+        return try {
+            s.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+            admin = s; adminPort = port; null
+        } catch (e: Exception) {
+            Strings.trf("API konnte nicht starten (Port %d belegt?): %s", port, e.message ?: "")
+        }
+    }
+
+    val adminRunning: Boolean @Synchronized get() = admin != null
+
     val webRunning: Boolean @Synchronized get() = web != null
 
     fun startDns(): Boolean = dns.start()
