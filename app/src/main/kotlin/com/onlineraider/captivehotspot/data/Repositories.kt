@@ -52,6 +52,13 @@ class SettingsRepository(context: Context) {
             vpnDefault = prefs.getBoolean("vpnDefault", d.vpnDefault),
             vpnKillSwitch = prefs.getBoolean("vpnKillSwitch", d.vpnKillSwitch),
             lockTtl = prefs.getBoolean("lockTtl", d.lockTtl),
+            vouchersEnabled = prefs.getBoolean("vouchersEnabled", d.vouchersEnabled),
+            acceptSignedCodes = prefs.getBoolean("acceptSignedCodes", d.acceptSignedCodes),
+            voucherSecret = prefs.getString("voucherSecret", "").orEmpty().ifEmpty { VoucherManager.newKey().also { prefs.edit().putString("voucherSecret", it).apply() } },
+            shopUrl = prefs.getString("shopUrl", d.shopUrl).orEmpty(),
+            adminApiEnabled = prefs.getBoolean("adminApiEnabled", d.adminApiEnabled),
+            adminApiPort = prefs.getInt("adminApiPort", d.adminApiPort),
+            adminApiKey = prefs.getString("adminApiKey", "").orEmpty().ifEmpty { VoucherManager.newKey("cph_").also { prefs.edit().putString("adminApiKey", it).apply() } },
             hsSixGhz = prefs.getInt("hsSixGhz", d.hsSixGhz),
             autoUpdateCheck = prefs.getBoolean("autoUpdateCheck", d.autoUpdateCheck),
             updateLastCheck = prefs.getLong("updateLastCheck", d.updateLastCheck),
@@ -104,6 +111,13 @@ class SettingsRepository(context: Context) {
             .putBoolean("vpnDefault", s.vpnDefault)
             .putBoolean("vpnKillSwitch", s.vpnKillSwitch)
             .putBoolean("lockTtl", s.lockTtl)
+            .putBoolean("vouchersEnabled", s.vouchersEnabled)
+            .putBoolean("acceptSignedCodes", s.acceptSignedCodes)
+            .putString("voucherSecret", s.voucherSecret)
+            .putString("shopUrl", s.shopUrl)
+            .putBoolean("adminApiEnabled", s.adminApiEnabled)
+            .putInt("adminApiPort", s.adminApiPort)
+            .putString("adminApiKey", s.adminApiKey)
             .putInt("hsSixGhz", s.hsSixGhz)
             .putBoolean("autoUpdateCheck", s.autoUpdateCheck)
             .putLong("updateLastCheck", s.updateLastCheck)

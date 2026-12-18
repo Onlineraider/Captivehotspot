@@ -187,6 +187,10 @@ class CaptivePortalService : Service() {
         }
         // session timeouts
         for (d in g.devices.all()) {
+            if (d.authenticated && d.authMethod == "voucher" && !g.vouchers.usable(d.voucher, now)) {
+                g.devices.update(d.mac) { it.copy(authenticated = false, authMethod = null, authUser = null, voucher = null) }
+                continue
+            }
             if (d.authenticated && Policy.expired(d, s, now)) {
                 g.devices.update(d.mac) { it.copy(authenticated = false, authMethod = null, authUser = null) }
             }

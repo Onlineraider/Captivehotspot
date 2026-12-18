@@ -58,6 +58,22 @@ class LimitManager(private val g: AppGraph) {
     ): Status {
         val s = g.settings.value
         val dev = mac?.let { g.devices.get(it) }
+        // A voucher brings its own totals; the period limits do not apply on top of it.
+        dev?.takeIf { it.authMethod == "voucher" }?.voucher?.let { code ->
+            val v = g.vouchers.get(code)
+            if (v != null) {
+                val sc = Scope("voucher", code, v.usedBytes, v.dataBytes, v.usedSeconds, v.timeSeconds)
+                val st = v.state(now)
+                val reason = when {
+                    st == VoucherState.EXPIRED -> "Dieser Code ist abgelaufen"
+                    st == VoucherState.REVOKED -> "Dieser Code wurde gesperrt"
+                    sc.dataExceeded -> "Datenlimit erreicht"
+                    sc.timeExceeded -> "Zeitlimit erreicht"
+                    else -> null
+                }
+                return Status(sc.dataLimit > 0 || sc.timeLimit > 0, reason != null, reason, LimitPeriod.TOTAL, LimitBinding.MAC, null, listOf(sc))
+            }
+        }
         val acc = user?.let { g.accounts.findByUsername(it) }
         val scopes = mutableListOf<Scope>()
         for ((kind, name) in subjects(mac, acc?.username ?: user, binding)) {
@@ -98,13 +114,22 @@ class LimitManager(private val g: AppGraph) {
     /** Called every tick: [activeMacs] are logged in and connected, [byteDeltas] new traffic per MAC. */
     fun account(activeMacs: Set<String>, byteDeltas: Map<String, Long>, dtSec: Long, now: Long = System.currentTimeMillis()) {
         val binding = g.settings.value.limitBinding
+        val voucherBytes = HashMap<String, Long>()
+        val voucherActive = HashSet<String>()
         for (mac in activeMacs + byteDeltas.keys) {
             val dev = g.devices.get(mac) ?: continue
             val bytes = byteDeltas[mac] ?: 0L
             val sec = if (mac in activeMacs) dtSec else 0L
             if (bytes == 0L && sec == 0L) continue
+            val vc = dev.voucher
+            if (dev.authMethod == "voucher" && vc != null) {
+                voucherBytes[vc] = (voucherBytes[vc] ?: 0L) + bytes
+                if (sec > 0) voucherActive += vc
+                continue
+            }
             for ((kind, name) in subjects(mac, dev.authUser, binding)) add("$kind:${name.lowercase()}", bytes, sec, now)
         }
+        for ((vc, b) in voucherBytes) g.vouchers.addUsage(vc, b, if (vc in voucherActive) dtSec else 0L)
     }
 
     private fun add(key: String, bytes: Long, seconds: Long, now: Long) {

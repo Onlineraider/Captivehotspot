@@ -45,6 +45,7 @@ class AppGraph(val app: Application) {
     val portalFiles = PortalFiles(app)
     val rules = NetworkRuleManager()
     val limits = LimitManager(this)
+    val vouchers = com.onlineraider.captivehotspot.data.VoucherManager(this)
     val auth = AuthManager(this)
     val filter = com.onlineraider.captivehotspot.data.WebFilter(app, settings, scope)
     val webLog = com.onlineraider.captivehotspot.data.WebLog(File(app.filesDir, "weblog.jsonl"), scope)
@@ -91,7 +92,8 @@ class AppGraph(val app: Application) {
      * expired, neither device nor bound username blacklisted, and no data/time limit exhausted.
      */
     fun canAccess(d: Device?, now: Long = System.currentTimeMillis()): Boolean =
-        d != null && Policy.isActive(d, settings.value, now) && !accountBlocked(d) && !limits.exceeded(d, now)
+        d != null && Policy.isActive(d, settings.value, now) && !accountBlocked(d) && !limits.exceeded(d, now) &&
+            (d.authMethod != "voucher" || vouchers.usable(d.voucher, now))
 
     /** MAC of a hotspot client by IP, from the neighbour cache or a fresh lookup. */
     suspend fun macFor(ip: String): String? {

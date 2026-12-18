@@ -67,6 +67,13 @@ data class PortalSettings(
     val autoUpdateCheck: Boolean = true,     // look for a new version when the app opens (at most once a day)
     val updateLastCheck: Long = 0L,
     val hsSixGhz: Int = 0,                   // 0 = not tested, 1 = a 6 GHz test hotspot started, 2 = it did not
+    val vouchersEnabled: Boolean = false,    // guests can enter prepaid voucher codes
+    val acceptSignedCodes: Boolean = true,   // codes made by the backend with the shared key are accepted offline
+    val voucherSecret: String = "",          // hex, shared with the backend that signs codes
+    val shopUrl: String = "",                // where guests can buy a code (shown on the portal)
+    val adminApiEnabled: Boolean = false,    // REST API for creating/inspecting vouchers (see docs/PAID_HOTSPOT.md)
+    val adminApiPort: Int = 8787,
+    val adminApiKey: String = "",
     val lockTtl: Boolean = false,            // set TTL/hop limit of hotspot traffic to 64 (hides tethering from carriers)
     val vpnEnabled: Boolean = false,         // route hotspot clients through the phone's VPN (per client)
     val vpnDefault: Boolean = true,          // clients without their own setting use the VPN
@@ -106,6 +113,8 @@ data class PortalConfig(
     val selfRegistration: Boolean,
     val approvalRequired: Boolean,
     val hasCustomSite: Boolean,
+    val vouchers: Boolean = false,
+    val shopUrl: String = "",
 )
 
 /** Standard look used when a custom site does not take the app's title/greeting/theme. */
@@ -135,6 +144,8 @@ private fun PortalSettings.toConfigRaw() = PortalConfig(
     selfRegistration = selfRegistration,
     approvalRequired = selfRegistration && !autoApproveRegistrations,
     hasCustomSite = customSiteName != null,
+    vouchers = vouchersEnabled,
+    shopUrl = shopUrl.trim().takeIf { it.startsWith("http://") || it.startsWith("https://") }.orEmpty(),
 )
 
 data class Device(
@@ -154,6 +165,7 @@ data class Device(
     val vpn: Int = -1,         // -1 = inherit, 0 = direct, 1 = through the VPN
     val hostname: String? = null, // name the device announces via DHCP
     val autoName: String? = null, // guess from the browser's User-Agent
+    val voucher: String? = null,  // voucher code this device is logged in with
 ) {
     /** Name set by the admin > DHCP hostname > browser guess. */
     val displayName: String get() =
@@ -179,6 +191,7 @@ data class Device(
         put("vpn", vpn)
         put("hostname", hostname ?: JSONObject.NULL)
         put("autoName", autoName ?: JSONObject.NULL)
+        put("voucher", voucher ?: JSONObject.NULL)
     }
 
     companion object {
@@ -202,6 +215,7 @@ data class Device(
                 vpn = o.optInt("vpn", -1),
                 hostname = o.optStringOrNull("hostname"),
                 autoName = o.optStringOrNull("autoName"),
+                voucher = o.optStringOrNull("voucher"),
             )
         }
     }
@@ -311,7 +325,7 @@ data class Hotspot(val name: String, val ip: String, val prefix: Int) {
 /** Rules for when a device counts as logged in. */
 object Policy {
     fun expired(d: Device, s: PortalSettings, now: Long): Boolean =
-        s.sessionTimeoutMin > 0 && d.authMethod != "manual" && d.authMethod != "application" && d.authenticatedAt > 0 &&
+        s.sessionTimeoutMin > 0 && d.authMethod != "manual" && d.authMethod != "application" && d.authMethod != "voucher" && d.authenticatedAt > 0 &&
             now - d.authenticatedAt > s.sessionTimeoutMin * 60_000L
 
     fun isActive(d: Device, s: PortalSettings, now: Long = System.currentTimeMillis()): Boolean =
@@ -319,7 +333,7 @@ object Policy {
 
     /** Epoch seconds when the session ends, or null if it never does. */
     fun expiresAt(d: Device, s: PortalSettings): Long? =
-        if (s.sessionTimeoutMin > 0 && d.authMethod != "manual" && d.authMethod != "application" && d.authenticatedAt > 0)
+        if (s.sessionTimeoutMin > 0 && d.authMethod != "manual" && d.authMethod != "application" && d.authMethod != "voucher" && d.authenticatedAt > 0)
             (d.authenticatedAt + s.sessionTimeoutMin * 60_000L) / 1000 else null
 }
 
