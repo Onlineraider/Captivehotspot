@@ -175,7 +175,12 @@ class PortalWebServer(private val g: AppGraph, port: Int) : NanoHTTPD(port) {
             put("usage", usageJson(client))
             put("timeoutMinutes", s.sessionTimeoutMin)
             val exp = if (authorized && dev != null) Policy.expiresAt(dev, s) else null
-            put("expiresAt", exp ?: JSONObject.NULL)
+            val vch = if (authorized && dev?.authMethod == "voucher") dev.voucher?.let { g.vouchers.get(it) } else null
+            put("expiresAt", exp ?: vch?.expiresAt?.takeIf { it > 0 }?.let { it / 1000 } ?: JSONObject.NULL)
+            put("voucher", if (vch != null) JSONObject()
+                .put("state", vch.state().name.lowercase())
+                .put("expiresAt", if (vch.expiresAt > 0) vch.expiresAt / 1000 else JSONObject.NULL)
+                .put("devices", vch.devices.size).put("maxDevices", vch.maxDevices) else JSONObject.NULL)
         }
     }
 

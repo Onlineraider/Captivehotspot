@@ -24,6 +24,8 @@ object PortalPages {
         put("account", cfg.accountsEnabled)
         put("register", cfg.selfRegistration)
         put("approval", cfg.approvalRequired)
+        put("voucher", cfg.vouchers)
+        put("shopUrl", cfg.shopUrl)
     }
 
     fun defaultPage(cfg: PortalConfig, lang: String = "de", logging: Boolean = false): String {
@@ -91,6 +93,7 @@ textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
 <p class="greet" id="greet">%%GREETING%%</p>
 
 <p class="hint" id="hint" hidden></p>
+<p class="hint" id="shopLine" hidden><a id="shopLink" href="#" target="_blank" rel="noopener"></a></p>
 <form id="loginForm" autocomplete="off">
   <div id="codeBox" hidden><label for="code" id="lblCode">Zugangscode</label><input id="code" name="code" autocapitalize="off" autocomplete="off"></div>
   <div class="or" id="orBox" hidden><span id="orTxt">oder</span></div>
@@ -112,27 +115,28 @@ textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
 
 <div class="note" id="pendingNote" hidden></div>
 <p class="err" id="err" role="alert"></p>
-<div class="ok" id="ok" hidden><div class="tick">&#10003;</div><h1 id="okTitle">Du bist verbunden</h1><p class="greet" id="okText">Du kannst dieses Fenster schließen und das Internet nutzen.</p><div class="usage" id="usage" hidden></div></div>
+<div class="ok" id="ok" hidden><div class="tick">&#10003;</div><h1 id="okTitle">Du bist verbunden</h1><p class="greet" id="okText">Du kannst dieses Fenster schließen und das Internet nutzen.</p><div class="usage" id="usage" hidden></div><p class="hint" id="vInfo" hidden></p></div>
 <p class="note" id="logNote" hidden></p>
 </main>
 <script>
 var CFG = %%CFG%%;
 var L = (navigator.language || 'de').toLowerCase().indexOf('de') === 0 ? 'de' : 'en';
 var T = {
-  de:{or:'oder',hintBoth:'Gib nur den Zugangscode ein – oder melde dich mit Benutzername und Passwort an.',connect:'Verbinden',code:'Zugangscode',user:'Benutzername',pass:'Passwort',mail:'E-Mail (optional)',reg:'Registrieren',toReg:'Neu hier? Registrieren',back:'Zurück zur Anmeldung',ok:'Du bist verbunden',okText:'Du kannst dieses Fenster schließen und das Internet nutzen.',
+  de:{vcode:'Voucher-Code',codeV:'Zugangs- oder Voucher-Code',shop:'Code kaufen',validUntil:'Gültig bis',or:'oder',hintBoth:'Gib nur den Zugangscode ein – oder melde dich mit Benutzername und Passwort an.',connect:'Verbinden',code:'Zugangscode',user:'Benutzername',pass:'Passwort',mail:'E-Mail (optional)',reg:'Registrieren',toReg:'Neu hier? Registrieren',back:'Zurück zur Anmeldung',ok:'Du bist verbunden',okText:'Du kannst dieses Fenster schließen und das Internet nutzen.',
       logNote:'Aus Sicherheitsgründen werden die aufgerufenen Domains (Websites) protokolliert.',
       pending:'Registrierung gespeichert. Ein Administrator muss dein Konto noch freigeben.',net:'Netzwerkfehler. Bitte erneut versuchen.',preview:'Vorschau',
       regMsg:'Bewerbungstext',regMsgHint:'Warum möchtest du Zugang? (z. B. Name, Zimmer, Anlass)',applied:'Bewerbung gesendet. Sobald ein Administrator sie annimmt, bist du automatisch verbunden.',
       appPending:'Deine Registrierung wird geprüft. Diese Seite aktualisiert sich automatisch.',appRejected:'Deine Registrierung wurde abgelehnt.',dataLbl:'Datenvolumen',timeLbl:'Zeit',left:'übrig',resets:'Zurückgesetzt am',limitHit:'Limit erreicht'},
-  en:{or:'or',hintBoth:'Enter just the access code – or sign in with username and password.',connect:'Connect',code:'Access code',user:'Username',pass:'Password',mail:'Email (optional)',reg:'Register',toReg:'New here? Register',back:'Back to sign in',ok:'You are connected',okText:'You can close this window and use the internet.',
+  en:{vcode:'Voucher code',codeV:'Access or voucher code',shop:'Buy a code',validUntil:'Valid until',or:'or',hintBoth:'Enter just the access code – or sign in with username and password.',connect:'Connect',code:'Access code',user:'Username',pass:'Password',mail:'Email (optional)',reg:'Register',toReg:'New here? Register',back:'Back to sign in',ok:'You are connected',okText:'You can close this window and use the internet.',
       logNote:'For security reasons the domains (websites) you visit are logged.',
       pending:'Registration saved. An administrator still has to approve your account.',net:'Network error. Please try again.',preview:'Preview',
       regMsg:'Application text',regMsgHint:'Why do you need access? (e.g. name, room, occasion)',applied:'Application sent. You will be connected automatically once an administrator accepts it.',
       appPending:'Your registration is being reviewed. This page updates automatically.',appRejected:'Your registration was declined.',dataLbl:'Data',timeLbl:'Time',left:'left',resets:'Resets on',limitHit:'Limit reached'}
 }[L];
+var M0 = CFG.methods;
 function byId(i){return document.getElementById(i);}
 function show(el,v){el.hidden=!v;}
-byId('lblCode').textContent=T.code;byId('lblUser').textContent=T.user;byId('lblPass').textContent=T.pass;
+byId('lblCode').textContent=(M0.voucher&&M0.code)?T.codeV:(M0.voucher?T.vcode:T.code);byId('lblUser').textContent=T.user;byId('lblPass').textContent=T.pass;
 byId('lblRUser').textContent=T.user;byId('lblRPass').textContent=T.pass;byId('lblRMail').textContent=T.mail;
 byId('go').textContent=T.connect;byId('regGo').textContent=T.reg;byId('toReg').textContent=T.toReg;byId('toLogin').textContent=T.back;
 byId('lblRMsg').textContent=T.regMsg;byId('rMsg').placeholder=T.regMsgHint;
@@ -140,8 +144,9 @@ byId('okTitle').textContent=T.ok;byId('okText').textContent=T.okText;byId('previ
 var M = CFG.methods;
 if(CFG.logging){ byId('logNote').textContent=T.logNote; show(byId('logNote'),true); }
 if(!CFG.greeting){ if(L==='de'){ byId('greet').textContent = M.open ? 'Tippe auf „Verbinden“, um das WLAN zu nutzen.' : 'Bitte melde dich an, um das Internet zu nutzen.'; } else { byId('greet').textContent = M.open ? 'Tap “Connect” to use the Wi-Fi.' : 'Please sign in to use the internet.'; } }
-show(byId('codeBox'), M.code); show(byId('userBox'), M.account);
-byId('orTxt').textContent=T.or; show(byId('orBox'), M.code && M.account); byId('hint').textContent=T.hintBoth; show(byId('hint'), M.code && M.account); show(byId('toReg'), M.register); show(byId('msgBox'), M.approval);
+show(byId('codeBox'), M.code || M.voucher); show(byId('userBox'), M.account);
+if(M.voucher && M.shopUrl){ byId('shopLink').href=M.shopUrl; byId('shopLink').textContent=T.shop; show(byId('shopLine'),true); }
+byId('orTxt').textContent=T.or; show(byId('orBox'), (M.code||M.voucher) && M.account); byId('hint').textContent=T.hintBoth; show(byId('hint'), (M.code||M.voucher) && M.account); show(byId('toReg'), M.register); show(byId('msgBox'), M.approval);
 function api(path, body){
   return fetch(path,{method: body?'POST':'GET',headers:{'Content-Type':'application/json'},body: body?JSON.stringify(body):undefined,cache:'no-store'})
     .then(function(r){return r.json();});
@@ -159,7 +164,7 @@ function renderUsage(u){
   if(u.resetsAt){ h+='<small>'+T.resets+' '+new Date(u.resetsAt*1000).toLocaleString()+'</small>'; }
   el.innerHTML=h; show(el,true);
 }
-function refreshUsage(){ api('/api/usage').then(function(r){ renderUsage(r.usage); }).catch(function(){}); }
+function refreshUsage(){ api('/api/status').then(function(r){ renderUsage(r.usage); var v=byId('vInfo'); if(r.voucher&&r.voucher.expiresAt){ v.textContent=T.validUntil+' '+new Date(r.voucher.expiresAt*1000).toLocaleString(); show(v,true);} else show(v,false); }).catch(function(){}); }
 setInterval(function(){ if(isDone) refreshUsage(); },15000);
 var pollTimer=null;
 function applyState(s){
@@ -171,7 +176,7 @@ function applyState(s){
 api('/api/status').then(function(s){ if(s.preview) show(byId('previewBadge'),true); if(s.authenticated && !s.preview){ done(); } else { applyState(s); if(s.usage && s.usage.exceeded && !s.preview){ byId('err').textContent=(s.usage.reason||T.limitHit); } } }).catch(function(){});
 byId('loginForm').addEventListener('submit',function(e){
   e.preventDefault(); byId('err').textContent=''; byId('go').disabled=true;
-  var b={}; if(M.code) b.code=byId('code').value.trim(); if(M.account){ b.username=byId('user').value.trim(); b.password=byId('pass').value; }
+  var b={}; if(M.code||M.voucher) b.code=byId('code').value.trim(); if(M.account){ b.username=byId('user').value.trim(); b.password=byId('pass').value; }
   api('/api/login',b).then(function(r){ byId('go').disabled=false; if(r.ok){ done(); } else { byId('err').textContent=r.message||'Error'; } })
    .catch(function(){ byId('go').disabled=false; byId('err').textContent=T.net; });
 });

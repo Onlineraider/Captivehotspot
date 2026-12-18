@@ -3,6 +3,7 @@ package com.onlineraider.captivehotspot.portal
 import com.onlineraider.captivehotspot.AppGraph
 import com.onlineraider.captivehotspot.data.Device
 import com.onlineraider.captivehotspot.data.DeviceType
+import com.onlineraider.captivehotspot.data.RedeemResult
 import com.onlineraider.captivehotspot.data.toConfig
 import kotlinx.coroutines.runBlocking
 import com.onlineraider.captivehotspot.Strings
@@ -54,15 +55,24 @@ class AuthManager(private val g: AppGraph) {
         val code = p["code"].orEmpty()
         val user = p["username"].orEmpty()
         val pass = p["password"].orEmpty()
-        val open = !cfg.codeRequired && !cfg.accountsEnabled
+        val open = !cfg.codeRequired && !cfg.accountsEnabled && !cfg.vouchers
 
         var method: String? = null
         var who: String? = null
+        var voucherCode: String? = null
         if (open) {
             method = "open"
         } else {
             if (cfg.codeRequired && code.isNotEmpty() && safeEquals(code, s.accessCode)) {
                 method = "code"
+            } else if (cfg.vouchers && code.isNotEmpty() && !(cfg.accountsEnabled && user.isNotEmpty() && pass.isNotEmpty())) {
+                when (val r = g.vouchers.redeem(code, if (client.preview) null else client.mac)) {
+                    is RedeemResult.Ok -> { method = "voucher"; voucherCode = r.voucher.code }
+                    is RedeemResult.Fail -> {
+                        if (r.error == "invalid") registerFailure(key, now) else attempts.remove(key)
+                        return fail(r.error, r.message, if (r.error == "invalid") 401 else 403)
+                    }
+                }
             } else if (cfg.accountsEnabled && user.isNotEmpty() && pass.isNotEmpty()) {
                 val acc = g.accounts.verify(user, pass)
                 if (acc != null) {
@@ -84,6 +94,7 @@ class AuthManager(private val g: AppGraph) {
         if (method == null) {
             registerFailure(key, now)
             val msg = when {
+                cfg.vouchers && !cfg.accountsEnabled -> "Der Code ist ungültig."
                 cfg.codeRequired && !cfg.accountsEnabled -> "Der Zugangscode ist falsch."
                 !cfg.codeRequired && cfg.accountsEnabled -> "Benutzername oder Passwort ist falsch."
                 else -> "Zugangsdaten sind falsch."
@@ -91,8 +102,8 @@ class AuthManager(private val g: AppGraph) {
             return fail("invalid_credentials", msg, 401)
         }
         attempts.remove(key)
-        limitError(client, who)?.let { return it }
-        if (!client.preview) authenticate(client, method, who)
+        if (method != "voucher") limitError(client, who)?.let { return it }
+        if (!client.preview) authenticate(client, method, who, voucherCode)
         return AuthResult(true, authenticated = !client.preview)
     }
 
@@ -184,16 +195,16 @@ class AuthManager(private val g: AppGraph) {
 
     fun logout(client: ClientInfo) {
         val mac = client.mac ?: return
-        g.devices.update(mac) { it.copy(authenticated = false, authMethod = null, authUser = null) }
+        g.devices.update(mac) { it.copy(authenticated = false, authMethod = null, authUser = null, voucher = null) }
         runBlocking { g.rules.revoke(mac) }
     }
 
     /** Marks the client as logged in and opens the firewall for it immediately. */
-    fun authenticate(client: ClientInfo, method: String, user: String?) {
+    fun authenticate(client: ClientInfo, method: String, user: String?, voucher: String? = null) {
         val mac = client.mac ?: return
         val now = System.currentTimeMillis()
         g.devices.upsert(mac, now) {
-            it.copy(ip = client.ip, authenticated = true, authenticatedAt = now, authMethod = method, authUser = user, lastSeen = now)
+            it.copy(ip = client.ip, authenticated = true, authenticatedAt = now, authMethod = method, authUser = user, voucher = voucher, lastSeen = now)
         }
         runBlocking { g.rules.allow(mac, client.ip) }
     }
