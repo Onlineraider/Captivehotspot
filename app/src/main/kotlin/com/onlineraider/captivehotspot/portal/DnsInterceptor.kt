@@ -1,6 +1,8 @@
 package com.onlineraider.captivehotspot.portal
 
 import com.onlineraider.captivehotspot.CaptiveApp
+import com.onlineraider.captivehotspot.data.coversHost
+import com.onlineraider.captivehotspot.data.walledHosts
 import kotlinx.coroutines.runBlocking
 import java.io.DataInputStream
 import java.net.DatagramPacket
