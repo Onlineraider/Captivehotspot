@@ -33,7 +33,38 @@ iptables is required (nftables-only devices are not supported).
 
 ## Paid hotspot
 
-Voucher codes with data/time/validity/device limits, created in the app, by a REST API or as offline-signed codes from your backend: see [docs/PAID_HOTSPOT.md](docs/PAID_HOTSPOT.md).
+Sell WiFi access with voucher codes. The customer pays on a website, gets a code, and enters it on the hotspot's login page.
+
+```
+ Customer ──pays──▶ Shop (Cloudflare Worker) ──creates code──▶ Customer sees the code
+                        │  Stripe / PayPal                          │
+                        │  backend key (signed code, offline)       │ enters it on the
+                        │  or phone REST API (via tunnel)           ▼ hotspot login page
+                                                              Phone (this app) checks the code
+                                                              and grants the plan: data, time,
+                                                              validity, number of devices
+```
+
+1. **App:** Settings → Sales → *Vouchers & paid hotspot*. Turn on voucher codes. Copy the **Backend key**. Put your shop address into *Shop link* and turn on the **walled garden**, so guests can open the shop before they log in.
+2. **Shop:** deploy [`examples/paid-hotspot-worker`](examples/paid-hotspot-worker) to Cloudflare Workers (from the dashboard or with Wrangler). In its admin panel (`/admin`) paste the backend key, your Stripe/PayPal keys and edit your plans.
+3. **Customer:** pays, sees the code, connects to the hotspot, enters the code on the login page.
+
+Full documentation: [docs/PAID_HOTSPOT.md](docs/PAID_HOTSPOT.md) (API, code format, security). Shop setup: [examples/paid-hotspot-worker/README.md](examples/paid-hotspot-worker/README.md).
+
+### Example (sandbox)
+
+A test deployment with Stripe and PayPal in sandbox mode, no real money involved:
+
+| | |
+|---|---|
+| Shop | https://ebd1ee55-captivehotspot.seiteistkrass.workers.dev/ |
+| Admin panel | https://ebd1ee55-captivehotspot.seiteistkrass.workers.dev/admin |
+| Stripe webhook | https://ebd1ee55-captivehotspot.seiteistkrass.workers.dev/webhook/stripe |
+| Backend key | `d07ab20f5aa0a5c8fdc8f9b5238b011affd12bc56785548751722e94cf9f37b1` |
+
+To try it: in the app tap *Import* next to *Backend key* and paste the key above, set the shop link to the shop address, buy a plan with a Stripe test card (`4242 4242 4242 4242`, any future date, any CVC), and enter the code you get on the hotspot's login page.
+
+> The backend key lets anyone create valid codes for a hotspot that uses it. This one is published as a demo only. For a real hotspot, generate your own key in the app (*New*) and never publish it.
 
 ## Build
 

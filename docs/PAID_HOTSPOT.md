@@ -3,6 +3,8 @@
 Sell WiFi access on a website. Your backend creates **voucher codes**, the customer types a code on the
 portal page, and the phone grants access with the plan that code carries.
 
+> Quick overview with a diagram and a sandbox example: see the [README](../README.md#paid-hotspot).
+
 A plan can combine any of these (0 = unlimited):
 
 | Field | Meaning |

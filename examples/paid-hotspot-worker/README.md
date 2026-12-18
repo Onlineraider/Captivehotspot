@@ -10,6 +10,18 @@ A small, dependency-free example shop for [Captive Hotspot](../../README.md) vou
 
 It is an example to adapt, not a finished product. It was tested with mocked Stripe, PayPal and phone responses (`npm test`), not against the live services.
 
+## Example deployment (sandbox)
+
+A running test instance: https://ebd1ee55-captivehotspot.seiteistkrass.workers.dev/ (admin at `/admin`, Stripe webhook at `/webhook/stripe`).
+It uses Stripe and PayPal sandbox keys and this demo backend key, which is public and only meant for trying things out:
+
+```
+d07ab20f5aa0a5c8fdc8f9b5238b011affd12bc56785548751722e94cf9f37b1
+```
+
+Import it in the app (Settings → Sales → Vouchers → *Backend key* → *Import*) to accept the codes this shop creates.
+Use your own key for a real hotspot.
+
 ## Set up
 
 You need a Cloudflare account and Node.js.
