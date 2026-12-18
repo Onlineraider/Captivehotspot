@@ -71,6 +71,8 @@ data class PortalSettings(
     val acceptSignedCodes: Boolean = true,   // codes made by the backend with the shared key are accepted offline
     val voucherSecret: String = "",          // hex, shared with the backend that signs codes
     val shopUrl: String = "",                // where guests can buy a code (shown on the portal)
+    val walledEnabled: Boolean = false,      // walled garden: some sites are reachable before login
+    val walledDomains: String = "",          // one domain per line (subdomains included)
     val adminApiEnabled: Boolean = false,    // REST API for creating/inspecting vouchers (see docs/PAID_HOTSPOT.md)
     val adminApiPort: Int = 8787,
     val adminApiKey: String = "",
@@ -347,4 +349,28 @@ data class UsageRecord(val key: String, val periodStart: Long, val bytes: Long, 
             return if (k.isEmpty()) null else UsageRecord(k, o.optLong("periodStart"), o.optLong("bytes"), o.optLong("seconds"))
         }
     }
+}
+
+
+private val walledRe = Regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+
+/** Domains that guests may reach before logging in: the configured list plus the host of the shop link. */
+fun PortalSettings.walledHosts(): List<String> {
+    val out = LinkedHashSet<String>()
+    walledDomains.split('\n', ' ', ',', ';', '\t').forEach { raw ->
+        var t = raw.trim().lowercase().removePrefix("https://").removePrefix("http://")
+        t = t.substringBefore('/').substringBefore(':').removePrefix("*.").trim('.')
+        if (walledRe.matches(t)) out += t
+    }
+    val shop = shopUrl.trim().lowercase()
+    if (shop.startsWith("http://") || shop.startsWith("https://")) {
+        val h = shop.substringAfter("://").substringBefore('/').substringBefore(':').trim('.')
+        if (walledRe.matches(h)) out += h
+    }
+    return out.toList()
+}
+
+fun List<String>.coversHost(name: String): Boolean {
+    val n = name.lowercase().trim('.')
+    return any { n == it || n.endsWith(".$it") }
 }

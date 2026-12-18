@@ -55,6 +55,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setVouchersEnabled(v: Boolean) = g.settings.update { copy(vouchersEnabled = v) }
     fun setAcceptSigned(v: Boolean) = g.settings.update { copy(acceptSignedCodes = v) }
     fun setShopUrl(v: String) = g.settings.update { copy(shopUrl = v.trim().take(300)) }
+    fun setWalled(v: Boolean) = g.settings.update { copy(walledEnabled = v) }
+    fun setWalledDomains(v: String) = g.settings.update { copy(walledDomains = v.take(2000)) }
+    fun addWalledDomains(list: List<String>) = g.settings.update {
+        val have = walledDomains.split('\n', ' ', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }
+        copy(walledDomains = (have + list.filter { it !in have }).joinToString("\n"))
+    }
     fun setAdminApi(v: Boolean) = g.settings.update { copy(adminApiEnabled = v) }
     fun setAdminPort(v: Int) = g.settings.update { copy(adminApiPort = v) }
     fun newVoucherSecret() = g.settings.update { copy(voucherSecret = com.onlineraider.captivehotspot.data.VoucherManager.newKey()) }

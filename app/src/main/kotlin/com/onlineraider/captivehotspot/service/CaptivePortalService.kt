@@ -167,6 +167,7 @@ class CaptivePortalService : Service() {
                 g.rules.apply(hs, Ports.DNS, Ports.HTTP, s.httpsBlock)
             }
         }
+        if (!s.walledEnabled) g.rules.pruneWalled(0, all = true) else g.rules.pruneWalled(2 * 3600_000L)
         g.ttlProblem.value = g.rules.syncTtl(s.lockTtl, hs.name)
         val scan = ClientScanner.scan(hs.name)
         g.ipToMac.clear()

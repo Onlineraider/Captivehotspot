@@ -25,6 +25,7 @@ class NetworkRuleManager {
     private val mutex = Mutex()
     private val whitelist = HashMap<String, String>() // mac -> ip currently in the chains
     private var useMac = true
+    private val walled = HashMap<String, Long>() // walled-garden ip -> last time a client resolved it
     private val lastBytes = HashMap<String, Long>() // mac -> bytes of the current rule pair at last poll
 
     // Web filter / log: also send the DNS (and optionally block DoT) of already logged-in clients through us.
@@ -60,6 +61,7 @@ class NetworkRuleManager {
         RootShell.run(cleanupScript())
         ttlIface = null
         whitelist.clear()
+        walled.clear()
         lastBytes.clear()
         vpnApplied.clear(); vpnMacs = emptySet(); needBaseline.clear()
         applied = null
@@ -165,6 +167,52 @@ class NetworkRuleManager {
             lastBytes[m] = 0L // fresh rules start counting at zero
         }
         ok
+    }
+
+    private fun publicIp(ip: String): Boolean {
+        if (!ipRe.matches(ip)) return false
+        val p = ip.split(".").map { it.toIntOrNull() ?: return false }
+        if (p.any { it > 255 }) return false
+        return !(p[0] == 0 || p[0] == 10 || p[0] == 127 || p[0] >= 224 ||
+            (p[0] == 169 && p[1] == 254) || (p[0] == 172 && p[1] in 16..31) || (p[0] == 192 && p[1] == 168) ||
+            (p[0] == 100 && p[1] in 64..127))
+    }
+
+    /**
+     * Walled garden: lets every client (also before login) reach [ips], which were just resolved for a
+     * whitelisted domain. The rules sit below the per-client rules, right before the final reject/drop.
+     */
+    suspend fun allowWalled(ips: List<String>): Boolean = mutex.withLock {
+        if (applied == null) return false
+        val now = System.currentTimeMillis()
+        val fresh = ips.filter { publicIp(it) }.distinct()
+        fresh.forEach { if (it in walled) walled[it] = now }
+        val add = fresh.filter { it !in walled }.take((512 - walled.size).coerceAtLeast(0))
+        if (add.isEmpty()) return true
+        val cmds = add.flatMap { ip ->
+            listOf(
+                "$IPT -t nat -C CPH_PRE -d $ip -p tcp --dport 80 -j RETURN 2>/dev/null || $IPT -t nat -I CPH_PRE 1 -d $ip -p tcp --dport 80 -j RETURN",
+                "$IPT -C CPH_FWD -d $ip -j RETURN 2>/dev/null || $IPT -I CPH_FWD \$((\$($IPT -S CPH_FWD | grep -c '^-A') - 3)) -d $ip -j RETURN",
+            )
+        }
+        val (ok, _) = RootShell.run(cmds)
+        if (ok) add.forEach { walled[it] = now }
+        ok
+    }
+
+    /** Removes walled-garden addresses nobody resolved for [maxAgeMs] (or all of them with [all]). */
+    suspend fun pruneWalled(maxAgeMs: Long, all: Boolean = false) = mutex.withLock {
+        val now = System.currentTimeMillis()
+        val old = walled.filter { all || now - it.value > maxAgeMs }.keys.toList()
+        if (old.isEmpty()) return@withLock
+        old.forEach { walled.remove(it) }
+        if (applied == null) return@withLock
+        RootShell.run(old.flatMap { ip ->
+            listOf(
+                "while $IPT -t nat -D CPH_PRE -d $ip -p tcp --dport 80 -j RETURN 2>/dev/null; do :; done",
+                "while $IPT -D CPH_FWD -d $ip -j RETURN 2>/dev/null; do :; done",
+            )
+        })
     }
 
     suspend fun revoke(mac: String): Boolean = mutex.withLock {

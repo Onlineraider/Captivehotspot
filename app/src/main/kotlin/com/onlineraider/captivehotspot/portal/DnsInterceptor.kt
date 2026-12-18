@@ -113,7 +113,7 @@ class DnsInterceptor(private val port: Int) {
         val g = CaptiveApp.graph
         val hs = g.hotspot ?: return null
         if (!hs.contains(ip)) return null // only answer hotspot clients (no open resolver)
-        val mac = authorizedMac(ip) ?: return if (tcp) null else answer(query, hs.ip)
+        val mac = authorizedMac(ip) ?: return unauthenticated(query, hs.ip, tcp)
         val s = g.settings.value
         if (s.webFilterEnabled || s.webLogEnabled) {
             val q = parseQuestion(query)
@@ -133,6 +133,26 @@ class DnsInterceptor(private val port: Int) {
         }
         val vpn = g.rules.isVpnClient(mac)
         return if (tcp) forwardTcp(query, vpn) else forward(query, vpn)
+    }
+
+    /**
+     * Client that is not logged in: everything resolves to the portal, except walled-garden domains,
+     * which get the real answer and whose addresses are opened in the firewall.
+     */
+    private fun unauthenticated(query: ByteArray, gatewayIp: String, tcp: Boolean): ByteArray? {
+        val g = CaptiveApp.graph
+        val s = g.settings.value
+        if (s.walledEnabled) {
+            val q = parseQuestion(query)
+            if (q != null && s.walledHosts().coversHost(q.name)) {
+                if (q.type != 1) return build(query, q, 0, null, 0, 0) // IPv4 only, so the firewall rules apply
+                val reply = (if (tcp) forwardTcp(query) else forward(query)) ?: return null
+                val ips = parseARecords(reply)
+                if (ips.isNotEmpty()) runBlocking { g.rules.allowWalled(ips) }
+                return reply
+            }
+        }
+        return if (tcp) null else answer(query, gatewayIp)
     }
 
     /** The phone's VPN network, to send DNS queries of VPN clients through the tunnel (null if none). */
@@ -200,6 +220,41 @@ class DnsInterceptor(private val port: Int) {
 
     companion object {
         private val UPSTREAMS = listOf("1.1.1.1", "9.9.9.9")
+
+        private fun u16(b: ByteArray, p: Int) = ((b[p].toInt() and 0xFF) shl 8) or (b[p + 1].toInt() and 0xFF)
+
+        private fun skipName(b: ByteArray, start: Int): Int {
+            var p = start
+            while (p < b.size) {
+                val len = b[p].toInt() and 0xFF
+                if (len == 0) return p + 1
+                if (len and 0xC0 == 0xC0) return p + 2
+                p += len + 1
+            }
+            return b.size
+        }
+
+        /** The IPv4 addresses (A records) in a DNS response. */
+        fun parseARecords(r: ByteArray): List<String> {
+            if (r.size < 12) return emptyList()
+            val qd = u16(r, 4)
+            val an = u16(r, 6)
+            var pos = 12
+            repeat(qd) { pos = skipName(r, pos) + 4 }
+            val out = ArrayList<String>()
+            repeat(an) {
+                if (pos >= r.size) return out
+                pos = skipName(r, pos)
+                if (pos + 10 > r.size) return out
+                val type = u16(r, pos)
+                val rdlen = u16(r, pos + 8)
+                pos += 10
+                if (pos + rdlen > r.size) return out
+                if (type == 1 && rdlen == 4) out += (0..3).joinToString(".") { (r[pos + it].toInt() and 0xFF).toString() }
+                pos += rdlen
+            }
+            return out
+        }
 
         fun typeName(t: Int) = when (t) { 1 -> "A"; 28 -> "AAAA"; 65 -> "HTTPS"; else -> t.toString() }
 

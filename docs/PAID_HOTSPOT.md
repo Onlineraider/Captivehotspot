@@ -112,6 +112,18 @@ On first redemption the phone stores a normal voucher record for the code, so a 
 the quota, the device limit and the expiry apply like for any other voucher. A signed code that was already
 redeemed cannot be redeemed twice as a fresh one.
 
+## Walled garden: reach the shop before login
+
+Under **Walled garden** (same screen) you can list domains that guests may open **without** a code, e.g. your shop and
+your payment provider. The host of the shop link is added automatically. Subdomains are included; buttons add typical
+Stripe and PayPal domains.
+
+How it works: the hotspot's DNS server answers listed domains with the real addresses (IPv4 only) and opens exactly
+those addresses in the firewall for everyone on the hotspot. Everything else still goes to the portal. Addresses nobody
+resolved for two hours are closed again. Private and local addresses are never opened.
+
+Payment pages load scripts and frames from several domains. If checkout hangs, a domain is missing: add it to the list.
+
 ## Security notes
 
 - Rotate keys in the app if they leak. Rotating the **Backend key** invalidates all signed codes not yet redeemed; rotating the **API key** locks out the old backend.
@@ -121,7 +133,7 @@ redeemed cannot be redeemed twice as a fresh one.
 
 ## Limitations
 
-- **No walled garden yet.** Guests cannot open your shop before logging in, so the "Buy a code" link only works if they have another connection (for example mobile data). Sell the codes elsewhere and hand them out.
+- The walled garden (below) needs the guest to use the hotspot's DNS. Browsers with their own DNS-over-HTTPS or a strict Private DNS setting bypass it and will not reach the shop before login.
 - The API and the portal only run while the service runs (the home screen "Start" button).
 - State lives on the phone. There is no central server, and no refunds beyond revoking codes.
 - Not verified on real devices yet.

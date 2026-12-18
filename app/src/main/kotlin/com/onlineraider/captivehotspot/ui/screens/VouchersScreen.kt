@@ -42,6 +42,7 @@ import com.onlineraider.captivehotspot.data.Voucher
 import com.onlineraider.captivehotspot.data.VoucherCodes
 import com.onlineraider.captivehotspot.data.VoucherPlan
 import com.onlineraider.captivehotspot.data.VoucherState
+import com.onlineraider.captivehotspot.data.walledHosts
 import com.onlineraider.captivehotspot.ui.AppViewModel
 import com.onlineraider.captivehotspot.ui.components.Caption
 import com.onlineraider.captivehotspot.ui.components.DetailSheet
@@ -162,7 +163,35 @@ fun VouchersScreen(vm: AppViewModel, modifier: Modifier = Modifier) {
             label = { Text("Link zum Shop (optional)") }, placeholder = { Text("https://…") },
             shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
         )
-        Caption("Wird auf der Portalseite als „Code kaufen“ angezeigt. Vor dem Login erreichen Gäste den Shop nur mit eigener Internetverbindung.", inset = 4.dp)
+        Caption("Wird auf der Portalseite als „Code kaufen“ angezeigt. Mit aktiviertem Walled Garden ist er schon vor dem Login erreichbar.", inset = 4.dp)
+
+        SectionHeader("Walled Garden")
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            ListRow(
+                "Seiten vor dem Login freigeben", "Gäste erreichen diese Domains schon ohne Code, zum Beispiel deinen Shop",
+                Icons.Rounded.ConfirmationNumber, stackedShape(0, 1),
+            ) { Switch(checked = s.walledEnabled, onCheckedChange = vm::setWalled) }
+        }
+        if (s.walledEnabled) {
+            OutlinedTextField(
+                value = s.walledDomains, onValueChange = vm::setWalledDomains, minLines = 3, maxLines = 8,
+                label = { Text("Erlaubte Domains (eine pro Zeile)") }, placeholder = { Text("shop.example.com") },
+                shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { vm.addWalledDomains(listOf("stripe.com", "stripe.network", "stripecdn.com")) }) { Text("+ Stripe") }
+                FilledTonalButton(onClick = { vm.addWalledDomains(listOf("paypal.com", "paypalobjects.com")) }) { Text("+ PayPal") }
+            }
+            val hosts = s.walledHosts()
+            Caption(
+                if (hosts.isEmpty()) "Noch keine gültige Domain." else Strings.trf("Aktiv: %s", hosts.joinToString(", ")),
+                inset = 4.dp,
+            )
+            Caption(
+                "Subdomains sind eingeschlossen, der Shop-Link wird automatisch freigegeben. Zahlungsanbieter laden Skripte von weiteren Domains nach: fehlt eine, hängt die Bezahlseite. Nur IPv4, und nur wenn der Gast das DNS des Hotspots nutzt.",
+                inset = 4.dp,
+            )
+        }
 
         SectionHeader("Signierte Codes (offline)")
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

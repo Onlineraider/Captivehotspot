@@ -56,6 +56,8 @@ class SettingsRepository(context: Context) {
             acceptSignedCodes = prefs.getBoolean("acceptSignedCodes", d.acceptSignedCodes),
             voucherSecret = prefs.getString("voucherSecret", "").orEmpty().ifEmpty { VoucherManager.newKey().also { prefs.edit().putString("voucherSecret", it).apply() } },
             shopUrl = prefs.getString("shopUrl", d.shopUrl).orEmpty(),
+            walledEnabled = prefs.getBoolean("walledEnabled", d.walledEnabled),
+            walledDomains = prefs.getString("walledDomains", d.walledDomains).orEmpty(),
             adminApiEnabled = prefs.getBoolean("adminApiEnabled", d.adminApiEnabled),
             adminApiPort = prefs.getInt("adminApiPort", d.adminApiPort),
             adminApiKey = prefs.getString("adminApiKey", "").orEmpty().ifEmpty { VoucherManager.newKey("cph_").also { prefs.edit().putString("adminApiKey", it).apply() } },
@@ -115,6 +117,8 @@ class SettingsRepository(context: Context) {
             .putBoolean("acceptSignedCodes", s.acceptSignedCodes)
             .putString("voucherSecret", s.voucherSecret)
             .putString("shopUrl", s.shopUrl)
+            .putBoolean("walledEnabled", s.walledEnabled)
+            .putString("walledDomains", s.walledDomains)
             .putBoolean("adminApiEnabled", s.adminApiEnabled)
             .putInt("adminApiPort", s.adminApiPort)
             .putString("adminApiKey", s.adminApiKey)
