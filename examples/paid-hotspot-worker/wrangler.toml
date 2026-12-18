@@ -1,0 +1,14 @@
+name = "paid-hotspot-shop"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# Create the namespace with:  npx wrangler kv namespace create DB
+# and paste the id it prints here.
+[[kv_namespaces]]
+binding = "DB"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Optional: everything below can also be set in the admin panel. Worker secrets
+# (npx wrangler secret put NAME) always win over values saved in the panel.
+# Secrets: ADMIN_PASSWORD (required), BACKEND_KEY, PHONE_API_KEY, STRIPE_SECRET,
+#          STRIPE_WEBHOOK_SECRET, PAYPAL_SECRET

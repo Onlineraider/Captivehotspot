@@ -77,6 +77,10 @@ sells two codes. A new voucher answers `201`.
 
 States: `UNUSED`, `ACTIVE`, `EXPIRED`, `USED_UP`, `REVOKED`.
 
+## Ready-made shop
+
+[`examples/paid-hotspot-worker`](../examples/paid-hotspot-worker) is a complete example shop for Cloudflare Workers: Stripe and PayPal checkout, order pages, an admin panel for plans and API keys, and the backend key or API integration described here.
+
 ## Example: selling on a website
 
 1. Customer pays (Stripe, PayPal, BTCPay, …). Your backend receives the payment webhook.
